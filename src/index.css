@@ -1,0 +1,28 @@
+@import 'tailwindcss';
+
+/*
+ * Color tokens mirror kaori-app's default theme (src/theme/colors.ts, tone
+ * "warm-ink", accent "amber") and its --color-* CSS variable naming convention
+ * (src/theme/themeVars.ts) — same visual family across mobile and desktop, no
+ * shared component code. Only the default tone/accent is implemented here;
+ * kaori-app's alternate tones/accents are a future settings-screen concern.
+ */
+@theme {
+  --color-bg: #13110e;
+  --color-bg2: #1c1814;
+  --color-paper: #251f19;
+  --color-paper2: #2c251d;
+  --color-line: rgba(232, 216, 184, 0.07);
+  --color-line2: rgba(232, 216, 184, 0.13);
+  --color-ink: #ede4d3;
+  --color-ink2: rgba(237, 228, 211, 0.75);
+  --color-ink3: rgba(237, 228, 211, 0.5);
+  --color-ink4: rgba(237, 228, 211, 0.32);
+  --color-amber: #e8c89a;
+  --color-cream: #f0e0c0;
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-ink);
+}
