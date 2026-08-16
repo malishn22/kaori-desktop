@@ -1,11 +1,56 @@
 @import 'tailwindcss';
 
 /*
- * Color tokens mirror kaori-app's default theme (src/theme/colors.ts, tone
- * "warm-ink", accent "amber") and its --color-* CSS variable naming convention
- * (src/theme/themeVars.ts) — same visual family across mobile and desktop, no
- * shared component code. Only the default tone/accent is implemented here;
- * kaori-app's alternate tones/accents are a future settings-screen concern.
+ * Kalam (handwriting display font, weight 700 only — always pair `font-kalam` with
+ * `font-bold`, since requesting any other weight has no matching face to fall back on)
+ * and Geist (clean sans, Regular/Medium/Bold) — both self-hosted here, copied straight
+ * from the same font files kaori-app bundles (assets/fonts/, @expo-google-fonts/kalam),
+ * both under the SIL Open Font License. Served from public/fonts/ — plain same-origin
+ * static files, no Tauri capability needed.
+ */
+@font-face {
+  font-family: 'Kalam';
+  src: url('/fonts/Kalam-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/Geist-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/Geist-Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/Geist-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/*
+ * Color tokens mirror kaori-app theme system (kaori-core/src/theme/colors.ts) and the
+ * mobile app color CSS variable naming convention (kaori-app/src/theme/themeVars.ts)
+ * — same visual family across mobile and desktop, no shared component code. Values here
+ * are just the defaults for first paint; useSettings.ts overrides them live via
+ * document.documentElement.style.setProperty once the saved tone/accent loads.
+ *
+ * font-sans overrides Tailwind v4 default body font (its own default font family
+ * derives from this token), so Geist becomes the implicit font everywhere with no
+ * per-element classes needed — only headings/titles/primary buttons need the explicit
+ * font-kalam font-bold pairing. The shadow and radius tokens mirror kaori-app SHADOW_CARD,
+ * SHADOW_POPUP, SHADOW_EMPTY and CARD_BORDER_RADIUS, BUTTON_RADIUS constants
+ * (src/constants/styles.ts) — CSS box-shadow is not a bit-identical translation of RN
+ * offset/opacity/radius triples, but visually equivalent is the right bar here.
  */
 @theme {
   --color-bg: #13110e;
@@ -20,6 +65,16 @@
   --color-ink4: rgba(237, 228, 211, 0.32);
   --color-amber: #e8c89a;
   --color-cream: #f0e0c0;
+
+  --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-kalam: 'Kalam', cursive;
+
+  --shadow-card: 0 6px 14px 0 rgb(0 0 0 / 0.25);
+  --shadow-popup: 0 8px 20px 0 rgb(0 0 0 / 0.3);
+  --shadow-empty: 0 16px 40px 0 rgb(0 0 0 / 0.4);
+
+  --radius-hero: 20px;
+  --radius-button: 14px;
 }
 
 body {

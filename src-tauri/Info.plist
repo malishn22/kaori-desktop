@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Auto-merged by Tauri's macOS bundler into the generated bundle's Info.plist (tauri_build
+  searches the config directory for Info.plist/Info.macos.plist) — no tauri.conf.json
+  change needed. Both keys are required for dictation: omitting the speech-recognition
+  key crashes the app rather than just denying the permission. Wording matches
+  kaori-app's app.json (microphonePermission/speechRecognitionPermission) for
+  cross-app consistency.
+-->
+<plist version="1.0">
+<dict>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Kaori needs microphone access to turn your voice into notes and tasks.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Kaori needs speech recognition access to transcribe what you say.</string>
+</dict>
+</plist>

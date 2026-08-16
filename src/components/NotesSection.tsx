@@ -9,7 +9,7 @@ type Props = ReturnType<typeof useNotes>;
 
 // Notes' hook is owned by App.tsx (not here) so useFolders' cascade actions can trigger
 // this same state to refresh — see App.tsx.
-export function NotesSection({ notes, addNote, updateNote, deleteNote }: Props) {
+export function NotesSection({ notes, addNote, updateNote, deleteNote, pinNote, archiveNote }: Props) {
   const [view, setView] = useState<View>({ screen: 'list' });
 
   if (view.screen === 'detail') {
@@ -31,6 +31,8 @@ export function NotesSection({ notes, addNote, updateNote, deleteNote }: Props) 
           await deleteNote(id);
           setView({ screen: 'list' });
         }}
+        onPin={pinNote}
+        onArchive={archiveNote}
       />
     );
   }

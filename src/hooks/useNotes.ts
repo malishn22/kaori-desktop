@@ -46,5 +46,23 @@ export function useNotes() {
     [refresh],
   );
 
-  return { notes, loaded, addNote, updateNote, deleteNote, refresh };
+  // Mirrors useFolders.archiveFolder's shape, minus the cross-hook cascade refresh —
+  // notes don't own any other entity, so a plain refresh here is enough.
+  const archiveNote = useCallback(
+    async (id: string, archived: boolean) => {
+      await noteActions.archiveNote(id, archived);
+      await refresh();
+    },
+    [refresh],
+  );
+
+  const pinNote = useCallback(
+    async (id: string, pinned: boolean) => {
+      await noteActions.pinNote(id, pinned);
+      await refresh();
+    },
+    [refresh],
+  );
+
+  return { notes, loaded, addNote, updateNote, deleteNote, archiveNote, pinNote, refresh };
 }

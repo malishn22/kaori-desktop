@@ -2,6 +2,10 @@ import { useMemo } from 'react';
 import type { Routine } from 'kaori-core';
 import { nextOccurrence, formatTimeOfDay, dateKey } from 'kaori-core';
 import { PreviewText } from '../PreviewText';
+import { Underline } from '../Underline';
+import { BarButton } from '../BarButton';
+import { PlusIcon } from '../../assets/icons';
+import { CARD_TILTS } from '../../constants/cardTilts';
 
 type Props = {
   routines: Routine[];
@@ -42,14 +46,9 @@ export function RoutineList({ routines, onSelect, onNew, onToggleDone }: Props) 
 
   return (
     <div className="flex h-full flex-col bg-bg text-ink">
-      <header className="flex items-center justify-between border-b border-line px-6 py-4">
-        <h1 className="text-lg font-medium tracking-wide">routines</h1>
-        <button
-          onClick={onNew}
-          className="rounded-lg bg-amber px-3 py-1.5 text-sm font-medium text-bg hover:opacity-90"
-        >
-          + new
-        </button>
+      <header className="border-b border-line px-6 py-4">
+        <h1 className="text-lg font-kalam font-bold">routines</h1>
+        <Underline width={40} className="mt-1 text-amber" />
       </header>
 
       <div className="flex-1 overflow-y-auto">
@@ -79,6 +78,10 @@ export function RoutineList({ routines, onSelect, onNew, onToggleDone }: Props) 
           </>
         )}
       </div>
+
+      <div className="flex items-center justify-end border-t border-line px-6 py-4">
+        <BarButton onClick={onNew} icon={<PlusIcon size={22} />} label="new routine" />
+      </div>
     </div>
   );
 }
@@ -99,11 +102,14 @@ function RoutineSection({
     <div>
       <p className="px-6 pb-1 pt-4 text-xs uppercase tracking-wide text-ink4">{title}</p>
       <ul className="divide-y divide-line">
-        {routines.map((routine) => {
+        {routines.map((routine, i) => {
           const doneToday = !!routine.completions[key];
           return (
             <li key={routine.id} className={routine.active ? '' : 'opacity-50'}>
-              <div className="flex w-full items-center gap-3 px-6 py-4 hover:bg-paper">
+              <div
+                style={{ transform: `rotate(${CARD_TILTS[i % CARD_TILTS.length]}deg)` }}
+                className="flex w-full items-center gap-3 px-6 py-4 hover:bg-paper"
+              >
                 <button
                   onClick={() => onToggleDone(routine.id, routine.completions)}
                   className={`flex size-5 shrink-0 items-center justify-center rounded-full border-[1.5px] ${

@@ -8,7 +8,16 @@ type View = { screen: 'list' } | { screen: 'detail'; taskId: string | null };
 
 type Props = ReturnType<typeof useTasks> & { folders: ReturnType<typeof useFolders>['folders'] };
 
-export function TasksSection({ tasks, folders, addTask, updateTask, toggleTask, deleteTask }: Props) {
+export function TasksSection({
+  tasks,
+  folders,
+  addTask,
+  updateTask,
+  toggleTask,
+  deleteTask,
+  pinTask,
+  archiveTask,
+}: Props) {
   const [view, setView] = useState<View>({ screen: 'list' });
 
   if (view.screen === 'detail') {
@@ -33,6 +42,8 @@ export function TasksSection({ tasks, folders, addTask, updateTask, toggleTask, 
           await deleteTask(id);
           setView({ screen: 'list' });
         }}
+        onPin={pinTask}
+        onArchive={archiveTask}
       />
     );
   }

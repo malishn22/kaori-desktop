@@ -61,3 +61,10 @@ export async function rescheduleAll(tasks: Task[], routines: Routine[]): Promise
   for (const t of tasks) await scheduleTaskReminder(t);
   for (const r of routines) await scheduleRoutineReminders(r);
 }
+
+// Settings screen's reminders toggle, turned off — wipes every currently-scheduled
+// reminder without touching the underlying task/routine data.
+export async function cancelAll(tasks: Task[], routines: Routine[]): Promise<void> {
+  await Promise.all(tasks.map((t) => cancelTaskReminder(t.id)));
+  await Promise.all(routines.map((r) => cancelRoutineReminders(r.id)));
+}

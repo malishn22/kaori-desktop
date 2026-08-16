@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import { CircleIcon, TaskIcon, RoutineIcon, FolderIcon, SettingsIcon } from '../assets/icons';
 
-export type Section = 'notes' | 'tasks' | 'routines' | 'folders';
+export type Section = 'notes' | 'tasks' | 'routines' | 'folders' | 'settings';
 
 type Props = {
   current: Section;
@@ -16,9 +16,9 @@ const ITEMS: { key: Section; label: string; Icon: ComponentType<{ size?: number;
 ];
 
 // Left sidebar — the conventional desktop-app navigation pattern, replacing kaori-app's
-// bottom tab bar. Settings is an inert disabled stub for now (nothing to configure yet
-// — theme/notification settings aren't part of this phase); a disabled affordance
-// signals "coming later" without building a screen with no functional surface.
+// bottom tab bar. Settings is visually separated from the other 4 (own bottom slot via
+// justify-between) but is otherwise a real, functional nav item now — same
+// active/onClick pattern as the rest, just not part of the scrollable ITEMS list.
 export function Sidebar({ current, onSelect }: Props) {
   return (
     <nav className="flex h-screen w-48 shrink-0 flex-col justify-between border-r border-line bg-paper">
@@ -41,9 +41,10 @@ export function Sidebar({ current, onSelect }: Props) {
         })}
       </ul>
       <button
-        disabled
-        aria-label="settings (coming later)"
-        className="flex items-center gap-3 px-5 py-4 text-sm text-ink4 opacity-40"
+        onClick={() => onSelect('settings')}
+        className={`flex items-center gap-3 px-5 py-4 text-sm ${
+          current === 'settings' ? 'text-amber' : 'text-ink3 hover:text-ink'
+        }`}
       >
         <SettingsIcon size={18} />
         settings

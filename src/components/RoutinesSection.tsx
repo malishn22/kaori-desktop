@@ -13,6 +13,8 @@ export function RoutinesSection({
   updateRoutine,
   toggleRoutineDone,
   deleteRoutine,
+  pinRoutine,
+  archiveRoutine,
 }: Props) {
   const [view, setView] = useState<View>({ screen: 'list' });
 
@@ -36,6 +38,8 @@ export function RoutinesSection({
           await deleteRoutine(id);
           setView({ screen: 'list' });
         }}
+        onPin={pinRoutine}
+        onArchive={archiveRoutine}
       />
     );
   }

@@ -4,10 +4,13 @@ import { NotesSection } from './components/NotesSection';
 import { TasksSection } from './components/TasksSection';
 import { RoutinesSection } from './components/RoutinesSection';
 import { FoldersSection } from './components/FoldersSection';
+import { SettingsSection } from './components/settings/SettingsSection';
 import { useNotes } from './hooks/useNotes';
 import { useTasks } from './hooks/useTasks';
 import { useRoutines } from './hooks/useRoutines';
 import { useFolders } from './hooks/useFolders';
+import { useSettings } from './hooks/useSettings';
+import { useProfile } from './hooks/useProfile';
 import { requestNotificationAuth, rescheduleAll } from './native/notifications';
 
 // Thin shell: owns which section is active + all four data hooks (lifted here, not
@@ -20,15 +23,25 @@ function App() {
   const tasksData = useTasks();
   const routinesData = useRoutines();
   const foldersData = useFolders(notesData.refresh, tasksData.refresh);
+  const settingsData = useSettings();
+  const profileData = useProfile();
 
-  const allLoaded = notesData.loaded && tasksData.loaded && routinesData.loaded && foldersData.loaded;
+  const allLoaded =
+    notesData.loaded &&
+    tasksData.loaded &&
+    routinesData.loaded &&
+    foldersData.loaded &&
+    settingsData.loaded &&
+    profileData.loaded;
 
   // Launch-time reconciliation: request notification auth once, then reschedule
   // everything — bounds the "routine reminders go stale after ~1 week unopened"
   // limitation (see native/notifications.ts) to at most one app-restart-free week.
-  // No notificationsEnabled toggle to gate on — no settings screen exists yet.
+  // Gated on the settings screen's reminders toggle; toggling it mid-session is handled
+  // entirely by SettingsSection's own handler, not by re-running this effect.
   useEffect(() => {
     if (!allLoaded) return;
+    if (!settingsData.settings.notificationsEnabled) return;
     requestNotificationAuth().then((granted) => {
       if (granted) rescheduleAll(tasksData.tasks, routinesData.routines);
     });
@@ -53,6 +66,20 @@ function App() {
         {section === 'routines' && <RoutinesSection {...routinesData} />}
         {section === 'folders' && (
           <FoldersSection {...foldersData} notes={notesData.notes} tasks={tasksData.tasks} />
+        )}
+        {section === 'settings' && (
+          <SettingsSection
+            {...settingsData}
+            {...profileData}
+            tasks={tasksData.tasks}
+            routines={routinesData.routines}
+            notes={notesData.notes}
+            folders={foldersData.folders}
+            archiveNote={notesData.archiveNote}
+            archiveTask={tasksData.archiveTask}
+            archiveRoutine={routinesData.archiveRoutine}
+            archiveFolder={foldersData.archiveFolder}
+          />
         )}
       </div>
     </div>

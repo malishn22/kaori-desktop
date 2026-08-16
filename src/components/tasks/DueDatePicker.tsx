@@ -94,7 +94,7 @@ export function DueDatePicker({ value, onChange }: Props) {
         // from TaskDetail's bottom edit toolbar, near the window's bottom edge — opening
         // downward clipped the calendar grid past the window with no way to reach it.
         // max-height + overflow-y-auto is a safety net for short windows.
-        <div className="absolute bottom-full left-0 z-10 mb-2 max-h-[70vh] w-64 overflow-y-auto rounded-2xl border border-line2 bg-paper p-4 shadow-lg">
+        <div className="absolute bottom-full left-0 z-10 mb-2 max-h-[70vh] w-64 overflow-y-auto rounded-2xl border border-line2 bg-paper p-4 shadow-popup">
           <div className="mb-4 flex items-center justify-between">
             <button
               type="button"

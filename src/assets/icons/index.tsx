@@ -12,6 +12,8 @@ import TrashSvg from './trash.svg?react';
 import PenSvg from './pen.svg?react';
 import ChevSvg from './chev.svg?react';
 import PlusSvg from './plus.svg?react';
+import MicSvg from './mic.svg?react';
+import MoreSvg from './more.svg?react';
 
 // Mirrors kaori-app's assets/icons/index.tsx icon(SvgComponent, defaultSize) factory,
 // adapted for DOM SVG: instead of react-native-svg's special `color` prop, these accept
@@ -38,3 +40,5 @@ export const TrashIcon = icon(TrashSvg, 18);
 export const EditIcon = icon(PenSvg, 18);
 export const ChevronIcon = icon(ChevSvg, 18);
 export const PlusIcon = icon(PlusSvg, 18);
+export const MicIcon = icon(MicSvg, 20);
+export const MoreIcon = icon(MoreSvg, 20);

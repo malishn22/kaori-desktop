@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Task, Folder } from 'kaori-core';
 import { toggleCheckboxLine } from 'kaori-core';
 import { NoteEditor, type NoteEditorHandle } from '../NoteEditor';
@@ -6,6 +6,10 @@ import { FormatToolbar } from '../FormatToolbar';
 import { FormattedView } from '../FormattedView';
 import { DueDatePicker } from './DueDatePicker';
 import { ReminderTimePicker } from '../ReminderTimePicker';
+import { DetailMenu } from '../DetailMenu';
+import { BarButton } from '../BarButton';
+import { ChevronIcon, EditIcon, CheckIcon } from '../../assets/icons';
+import { useDictation } from '../../hooks/useDictation';
 
 type Props = {
   task: Task | null; // null = creating a new task
@@ -23,12 +27,24 @@ type Props = {
   ) => void | Promise<void>;
   onToggleDone: (id: string, currentlyDone: boolean) => void | Promise<void>;
   onDelete: (id: string) => void | Promise<void>;
+  onPin: (id: string, pinned: boolean) => void | Promise<void>;
+  onArchive: (id: string, archived: boolean) => void | Promise<void>;
 };
 
 // Same view/edit shell as NoteDetail; title editing reuses NoteEditor/FormatToolbar/
 // FormattedView unchanged — Task.title uses the identical checkbox/bullet/numbered/
 // strikethrough markup system as Note.text.
-export function TaskDetail({ task, folders, onBack, onCreate, onSave, onToggleDone, onDelete }: Props) {
+export function TaskDetail({
+  task,
+  folders,
+  onBack,
+  onCreate,
+  onSave,
+  onToggleDone,
+  onDelete,
+  onPin,
+  onArchive,
+}: Props) {
   const isNew = task === null;
   const [mode, setMode] = useState<'view' | 'edit'>(isNew ? 'edit' : 'view');
   const [draftTitle, setDraftTitle] = useState(task?.title ?? '');
@@ -40,6 +56,29 @@ export function TaskDetail({ task, folders, onBack, onCreate, onSave, onToggleDo
   );
   const [draftFolderId, setDraftFolderId] = useState<string | null>(task?.folder ?? null);
   const editorRef = useRef<NoteEditorHandle>(null);
+  const dictation = useDictation({
+    onTranscript: (transcript, isFinal) => editorRef.current?.updateDictation(transcript, isFinal),
+  });
+  // Safety net for unmounts that don't go through handleBack/handleSave below (e.g. the
+  // user switches sidebar sections mid-dictation, unmounting this screen directly) —
+  // read via a ref since an effect's cleanup with an empty dep array only ever sees the
+  // dictation object from the very first render otherwise.
+  const dictationRef = useRef(dictation);
+  dictationRef.current = dictation;
+  useEffect(() => {
+    return () => {
+      if (dictationRef.current.isListening) dictationRef.current.stop();
+    };
+  }, []);
+
+  function handleMicToggle() {
+    if (dictation.isListening) {
+      dictation.stop();
+    } else {
+      editorRef.current?.beginDictation();
+      dictation.start();
+    }
+  }
 
   function handleEditClick() {
     setDraftTitle(task!.title);
@@ -59,6 +98,9 @@ export function TaskDetail({ task, folders, onBack, onCreate, onSave, onToggleDo
 
   async function handleSave() {
     if (!draftTitle.trim()) return;
+    // Leaving edit mode without stopping left a still-running background dictation
+    // session bleeding its transcript into whatever got opened/created next.
+    if (dictation.isListening) dictation.stop();
     const dueDate = draftDueDate ? draftDueDate.toISOString() : null;
     const reminderAt = combineReminderAt();
     if (isNew) {
@@ -70,6 +112,10 @@ export function TaskDetail({ task, folders, onBack, onCreate, onSave, onToggleDo
   }
 
   function handleBack() {
+    // Same leak as handleSave above — pressing back while dictating an existing task
+    // just flips mode to 'view' without unmounting, so the session must be stopped
+    // explicitly rather than relying on the unmount safety net.
+    if (dictation.isListening) dictation.stop();
     if (isNew) onBack();
     else if (mode === 'edit') setMode('view'); // cancel edit, discard draft
     else onBack();
@@ -81,32 +127,33 @@ export function TaskDetail({ task, folders, onBack, onCreate, onSave, onToggleDo
   }
 
   return (
-    <div className="flex h-full flex-col bg-bg text-ink">
+    <div className="relative flex h-full flex-col bg-bg text-ink">
       <header className="flex items-center justify-between border-b border-line px-6 py-4">
-        <button onClick={handleBack} className="text-sm text-ink3 hover:text-ink">
-          ‹ back
+        <button
+          onClick={handleBack}
+          aria-label="back"
+          className="flex size-8 items-center justify-center rounded-lg text-ink3 transition-colors hover:bg-paper hover:text-ink active:opacity-70"
+        >
+          <ChevronIcon size={18} className="rotate-180" />
         </button>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2">
           {!isNew && mode === 'view' && (
-            <button onClick={() => onDelete(task.id)} className="text-sm text-ink3 hover:text-ink">
-              delete
-            </button>
-          )}
-          {mode === 'view' ? (
-            <button
-              onClick={handleEditClick}
-              className="rounded-lg bg-amber px-3 py-1.5 text-sm font-medium text-bg hover:opacity-90"
-            >
-              edit
-            </button>
-          ) : (
-            <button
-              onClick={handleSave}
-              disabled={!draftTitle.trim()}
-              className="rounded-lg bg-amber px-3 py-1.5 text-sm font-medium text-bg hover:opacity-90 disabled:opacity-40"
-            >
-              save
-            </button>
+            <>
+              <button
+                onClick={handleEditClick}
+                aria-label="edit"
+                className="flex size-8 items-center justify-center rounded-lg text-ink3 transition-colors hover:bg-paper hover:text-ink active:opacity-70"
+              >
+                <EditIcon size={18} />
+              </button>
+              <DetailMenu
+                items={[
+                  { label: task.pinned ? 'unpin' : 'pin', onClick: () => onPin(task.id, !task.pinned) },
+                  { label: task.archived ? 'unarchive' : 'archive', onClick: () => onArchive(task.id, !task.archived) },
+                  { label: 'delete', confirmLabel: 'tap again to confirm', onClick: () => onDelete(task.id) },
+                ]}
+              />
+            </>
           )}
         </div>
       </header>
@@ -140,34 +187,41 @@ export function TaskDetail({ task, folders, onBack, onCreate, onSave, onToggleDo
             placeholder="task title…"
             autoFocus
           />
-          <div className="flex flex-wrap items-center gap-3 border-t border-line px-6 py-4">
-            <DueDatePicker value={draftDueDate} onChange={setDraftDueDate} />
-            {draftDueDate && <ReminderTimePicker value={draftReminderTime} onChange={setDraftReminderTime} />}
-            {folders.length > 0 && (
-              <select
-                value={draftFolderId ?? ''}
-                onChange={(e) => setDraftFolderId(e.target.value || null)}
-                className="rounded-lg border border-line2 bg-transparent px-3 py-1.5 text-sm text-ink"
-              >
-                <option value="">no folder</option>
-                {folders.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
         </>
       )}
 
       {mode === 'edit' && (
-        <FormatToolbar
-          onCheckbox={() => editorRef.current?.insertCheckbox()}
-          onDotted={() => editorRef.current?.insertDotted()}
-          onNumbered={() => editorRef.current?.insertNumbered()}
-          onStrikethrough={() => editorRef.current?.wrapStrikethrough()}
-        />
+        <>
+          <FormatToolbar
+            onCheckbox={() => editorRef.current?.insertCheckbox()}
+            onDotted={() => editorRef.current?.insertDotted()}
+            onNumbered={() => editorRef.current?.insertNumbered()}
+            onStrikethrough={() => editorRef.current?.wrapStrikethrough()}
+            isListening={dictation.isListening}
+            onMicToggle={handleMicToggle}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <DueDatePicker value={draftDueDate} onChange={setDraftDueDate} />
+              {draftDueDate && <ReminderTimePicker value={draftReminderTime} onChange={setDraftReminderTime} />}
+              {folders.length > 0 && (
+                <select
+                  value={draftFolderId ?? ''}
+                  onChange={(e) => setDraftFolderId(e.target.value || null)}
+                  className="rounded-lg border border-line2 bg-transparent px-3 py-1.5 text-sm text-ink"
+                >
+                  <option value="">no folder</option>
+                  {folders.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <BarButton onClick={handleSave} icon={<CheckIcon size={22} />} disabled={!draftTitle.trim()} label="save" />
+          </div>
+        </>
       )}
     </div>
   );

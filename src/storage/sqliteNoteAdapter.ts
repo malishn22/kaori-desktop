@@ -45,11 +45,15 @@ function rowToNote(row: NoteRow): Note {
 }
 
 export const sqliteNoteAdapter: StorageAdapter<Note> = {
+  // Returns everything, including archived — matches sqliteTaskAdapter/
+  // sqliteRoutineAdapter/sqliteFolderAdapter, all of which filter !archived
+  // client-side instead of at the SQL level. Notes used to filter here too, which made
+  // archived notes permanently unreachable (never entered React state at all) now that
+  // there's a standalone archiveNote action and an archived-items browser that needs
+  // to show them. NoteList.tsx does the !archived filtering for the normal list view.
   async list() {
     const db = await getDb();
-    const rows = await db.select<NoteRow[]>(
-      'SELECT * FROM notes WHERE archived IS NOT 1 ORDER BY created_at DESC',
-    );
+    const rows = await db.select<NoteRow[]>('SELECT * FROM notes ORDER BY created_at DESC');
     return rows.map(rowToNote);
   },
 

@@ -4,6 +4,7 @@ import {
   insertDottedAtCursor,
   insertNumberedAtCursor,
   wrapStrikethrough,
+  replaceRange,
 } from 'kaori-core';
 
 export type NoteEditorHandle = {
@@ -11,6 +12,8 @@ export type NoteEditorHandle = {
   insertDotted: () => void;
   insertNumbered: () => void;
   wrapStrikethrough: () => void;
+  beginDictation: () => void;
+  updateDictation: (transcript: string, isFinal: boolean) => void;
 };
 
 type Props = {
@@ -32,6 +35,9 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const selectionRef = useRef({ start: draft.length, end: draft.length });
   const pendingSelectionRef = useRef<{ start: number; end: number } | null>(null);
+  // The dictation "anchor": the replaceable region an in-progress utterance currently
+  // occupies. null when not dictating. Mirrors kaori-app's TextContent.tsx exactly.
+  const dictationRef = useRef<{ start: number; length: number } | null>(null);
 
   // Applies a pending cursor/selection position after React has committed the new
   // `draft` value to the DOM textarea — doing this synchronously in the click handler
@@ -67,6 +73,42 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
         const { start, end } = selectionRef.current;
         const { newText, newStart, newEnd } = wrapStrikethrough(draft, start, end);
         pendingSelectionRef.current = { start: newStart, end: newEnd };
+        onDraftChange(newText);
+      },
+      beginDictation: () => {
+        dictationRef.current = { start: selectionRef.current.start, length: 0 };
+      },
+      // Ported from kaori-app's TextContent.tsx verbatim, minus its direct
+      // selectionRef write — this component already restores the caret via
+      // pendingSelectionRef + the post-commit effect above (see insertCheckbox etc.),
+      // so updateDictation uses that same indirection instead of a new mechanism.
+      updateDictation: (transcript: string, isFinal: boolean) => {
+        const anchor = dictationRef.current;
+        if (!anchor) return;
+
+        // Our own source of truth for boundary spacing — ignore whatever
+        // leading/trailing whitespace the recognizer's own transcript has.
+        const cleanTranscript = transcript.trim();
+
+        let { start } = anchor;
+        let text = draft;
+
+        // Starting a fresh utterance (nothing replaceable yet) — insert exactly one
+        // separating space if the text immediately before the cursor needs it, then
+        // treat that space as already-committed rather than part of the replaceable
+        // region.
+        if (anchor.length === 0 && cleanTranscript.length > 0) {
+          const prevChar = text[start - 1];
+          if (prevChar && !/\s/.test(prevChar)) {
+            text = text.slice(0, start) + ' ' + text.slice(start);
+            start += 1;
+          }
+        }
+
+        const { newText, newCursorPos } = replaceRange(text, start, start + anchor.length, cleanTranscript);
+
+        dictationRef.current = isFinal ? { start: newCursorPos, length: 0 } : { start, length: cleanTranscript.length };
+        pendingSelectionRef.current = { start: newCursorPos, end: newCursorPos };
         onDraftChange(newText);
       },
     }),

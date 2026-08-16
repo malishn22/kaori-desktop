@@ -63,6 +63,30 @@ const CREATE_TASKS_ROUTINES_FOLDERS_TABLES: &str = "
     );
 ";
 
+// Singleton row (id is always 1) rather than a key/value table — matches kaori-core's
+// Settings type: a small fixed set of fields, not an open-ended list. Seeded via
+// INSERT OR IGNORE so a SqliteSettingsAdapter read can always assume exactly one row
+// exists, no "does the row exist yet" branch needed on the TS side.
+const CREATE_SETTINGS_TABLE: &str = "
+    CREATE TABLE IF NOT EXISTS settings (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        tone TEXT NOT NULL DEFAULT 'warm-ink',
+        accent TEXT NOT NULL DEFAULT 'amber',
+        notifications_enabled INTEGER NOT NULL DEFAULT 1
+    );
+    INSERT OR IGNORE INTO settings (id, tone, accent, notifications_enabled) VALUES (1, 'warm-ink', 'amber', 1);
+";
+
+// Profile (name/initial) lives in the same singleton row as the rest of app-level
+// state — one row, two independent get/update contracts on the TS side
+// (SettingsStorage/ProfileStorage) rather than a second table for two columns.
+const ADD_PROFILE_COLUMNS: &str = "
+    ALTER TABLE settings ADD COLUMN name TEXT NOT NULL DEFAULT 'Mali';
+    ALTER TABLE settings ADD COLUMN initial TEXT NOT NULL DEFAULT 'm';
+";
+
+mod dictation;
+mod export;
 mod notifications;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -82,20 +106,38 @@ pub fn run() {
             sql: CREATE_TASKS_ROUTINES_FOLDERS_TABLES,
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 3,
+            description: "create_settings_table",
+            sql: CREATE_SETTINGS_TABLE,
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 4,
+            description: "add_profile_fields_to_settings",
+            sql: ADD_PROFILE_COLUMNS,
+            kind: MigrationKind::Up,
+        },
     ];
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(
             tauri_plugin_sql::Builder::default()
                 .add_migrations("sqlite:kaori.db", migrations)
                 .build(),
         )
+        .manage(dictation::initial_state())
         .invoke_handler(tauri::generate_handler![
             notifications::schedule_reminder,
             notifications::cancel_reminder,
             notifications::request_notification_auth,
-            notifications::list_pending_reminder_ids
+            notifications::list_pending_reminder_ids,
+            dictation::request_dictation_auth,
+            dictation::start_dictation,
+            dictation::stop_dictation,
+            export::write_export_file
         ])
         .setup(|app| {
             // Basic native menu bar: App/Edit/Window. Kept minimal for this v1 —

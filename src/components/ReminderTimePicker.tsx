@@ -242,7 +242,7 @@ export function ReminderTimePicker({ value, onChange }: Props) {
       </button>
 
       {open && (
-        <div className="absolute bottom-full left-0 z-10 mb-2 w-80 rounded-2xl border border-line2 bg-paper p-5 shadow-lg">
+        <div className="absolute bottom-full left-0 z-10 mb-2 w-80 rounded-2xl border border-line2 bg-paper p-5 shadow-popup">
           <p className="mb-3 text-center text-sm text-cream">pick a time</p>
 
           <div className="mb-4 flex items-center gap-2">
