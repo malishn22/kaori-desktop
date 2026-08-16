@@ -46,5 +46,5 @@ export function useNotes() {
     [refresh],
   );
 
-  return { notes, loaded, addNote, updateNote, deleteNote };
+  return { notes, loaded, addNote, updateNote, deleteNote, refresh };
 }

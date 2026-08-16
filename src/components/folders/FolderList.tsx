@@ -1,0 +1,92 @@
+import type { Folder, Note, Task } from 'kaori-core';
+import { ChevronIcon } from '../../assets/icons';
+
+type Props = {
+  folders: Folder[];
+  notes: Note[];
+  tasks: Task[];
+  onSelect: (id: string) => void;
+  onNew: () => void;
+  onReorder: (orderedIds: string[]) => void;
+};
+
+// Sorted by `order`, live-computed note/task counts (mirrors kaori-app's
+// app/(tabs)/projects.tsx — folder.count/updated aren't relied on for display there
+// either). Up/down buttons instead of drag-and-drop: no new dependency, works over the
+// existing reorderFolders(orderedIds) action unchanged, keyboard-accessible for free.
+export function FolderList({ folders, notes, tasks, onSelect, onNew, onReorder }: Props) {
+  const sorted = [...folders].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+  function counts(folderId: string): { notes: number; tasks: number } {
+    return {
+      notes: notes.filter((n) => n.folder === folderId && !n.archived).length,
+      tasks: tasks.filter((t) => t.folder === folderId && !t.archived && !t.done).length,
+    };
+  }
+
+  function move(index: number, dir: -1 | 1) {
+    const target = index + dir;
+    if (target < 0 || target >= sorted.length) return;
+    const next = [...sorted];
+    [next[index], next[target]] = [next[target], next[index]];
+    onReorder(next.map((f) => f.id));
+  }
+
+  return (
+    <div className="flex h-full flex-col bg-bg text-ink">
+      <header className="flex items-center justify-between border-b border-line px-6 py-4">
+        <h1 className="text-lg font-medium tracking-wide">folders</h1>
+        <button
+          onClick={onNew}
+          className="rounded-lg bg-amber px-3 py-1.5 text-sm font-medium text-bg hover:opacity-90"
+        >
+          + new
+        </button>
+      </header>
+
+      <div className="flex-1 overflow-y-auto">
+        {sorted.length === 0 ? (
+          <p className="px-6 py-10 text-center text-sm text-ink4">no folders yet</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {sorted.map((folder, i) => {
+              const c = counts(folder.id);
+              return (
+                <li key={folder.id} className="flex items-center gap-2 px-6 py-3">
+                  <div className="flex flex-col">
+                    <button
+                      disabled={i === 0}
+                      onClick={() => move(i, -1)}
+                      className="text-ink4 hover:text-ink disabled:opacity-20"
+                      aria-label="move up"
+                    >
+                      <ChevronIcon size={12} className="-rotate-90" />
+                    </button>
+                    <button
+                      disabled={i === sorted.length - 1}
+                      onClick={() => move(i, 1)}
+                      className="text-ink4 hover:text-ink disabled:opacity-20"
+                      aria-label="move down"
+                    >
+                      <ChevronIcon size={12} className="rotate-90" />
+                    </button>
+                  </div>
+                  <button
+                    onClick={() => onSelect(folder.id)}
+                    className="flex flex-1 items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-paper"
+                  >
+                    <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: folder.color }} />
+                    <span className="flex-1 truncate text-sm text-ink">{folder.name}</span>
+                    <span className="text-xs text-ink4">
+                      {c.notes} notes · {c.tasks} tasks
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

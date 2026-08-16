@@ -1,15 +1,28 @@
 import { useState } from 'react';
+import { Sidebar, type Section } from './components/Sidebar';
+import { NotesSection } from './components/NotesSection';
+import { TasksSection } from './components/TasksSection';
+import { RoutinesSection } from './components/RoutinesSection';
+import { FoldersSection } from './components/FoldersSection';
 import { useNotes } from './hooks/useNotes';
-import { NoteList } from './components/NoteList';
-import { NoteDetail } from './components/NoteDetail';
+import { useTasks } from './hooks/useTasks';
+import { useRoutines } from './hooks/useRoutines';
+import { useFolders } from './hooks/useFolders';
 
-type View = { screen: 'list' } | { screen: 'editor'; noteId: string | null };
-
+// Thin shell: owns which section is active + all four data hooks (lifted here, not
+// owned per-section) so useFolders' cascade actions (deleteFolder/archiveFolder, which
+// mutate Notes/Tasks storage directly) can refresh Notes'/Tasks' own React state too —
+// that only works if they're the same hook instance, not a separate one per section.
 function App() {
-  const { notes, loaded, addNote, updateNote, deleteNote } = useNotes();
-  const [view, setView] = useState<View>({ screen: 'list' });
+  const [section, setSection] = useState<Section>('notes');
+  const notesData = useNotes();
+  const tasksData = useTasks();
+  const routinesData = useRoutines();
+  const foldersData = useFolders(notesData.refresh, tasksData.refresh);
 
-  if (!loaded) {
+  const allLoaded = notesData.loaded && tasksData.loaded && routinesData.loaded && foldersData.loaded;
+
+  if (!allLoaded) {
     return (
       <div className="flex h-screen items-center justify-center bg-bg text-sm text-ink3">
         loading…
@@ -17,35 +30,18 @@ function App() {
     );
   }
 
-  if (view.screen === 'editor') {
-    const note = view.noteId ? (notes.find((n) => n.id === view.noteId) ?? null) : null;
-    return (
-      <NoteDetail
-        note={note}
-        onBack={() => setView({ screen: 'list' })}
-        onCreate={async (text) => {
-          await addNote(text);
-          setView({ screen: 'list' });
-        }}
-        onSave={async (id, text) => {
-          // Intentionally doesn't navigate — NoteDetail switches itself back to view
-          // mode locally, showing the freshly-saved text read-only.
-          await updateNote(id, { text });
-        }}
-        onDelete={async (id) => {
-          await deleteNote(id);
-          setView({ screen: 'list' });
-        }}
-      />
-    );
-  }
-
   return (
-    <NoteList
-      notes={notes}
-      onSelect={(id) => setView({ screen: 'editor', noteId: id })}
-      onNew={() => setView({ screen: 'editor', noteId: null })}
-    />
+    <div className="flex h-screen">
+      <Sidebar current={section} onSelect={setSection} />
+      <div className="flex-1 overflow-hidden">
+        {section === 'notes' && <NotesSection {...notesData} />}
+        {section === 'tasks' && <TasksSection {...tasksData} folders={foldersData.folders} />}
+        {section === 'routines' && <RoutinesSection {...routinesData} />}
+        {section === 'folders' && (
+          <FoldersSection {...foldersData} notes={notesData.notes} tasks={tasksData.tasks} />
+        )}
+      </div>
+    </div>
   );
 }
 

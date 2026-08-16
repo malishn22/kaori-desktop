@@ -53,7 +53,7 @@ export function NoteDetail({ note, onBack, onCreate, onSave, onDelete }: Props) 
   }
 
   return (
-    <div className="flex h-screen flex-col bg-bg text-ink">
+    <div className="flex h-full flex-col bg-bg text-ink">
       <header className="flex items-center justify-between border-b border-line px-6 py-4">
         <button onClick={handleBack} className="text-sm text-ink3 hover:text-ink">
           ‹ back

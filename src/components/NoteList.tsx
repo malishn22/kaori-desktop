@@ -1,4 +1,5 @@
 import type { Note } from 'kaori-core';
+import { PreviewText } from './PreviewText';
 
 type Props = {
   notes: Note[];
@@ -8,7 +9,7 @@ type Props = {
 
 export function NoteList({ notes, onSelect, onNew }: Props) {
   return (
-    <div className="flex h-screen flex-col bg-bg text-ink">
+    <div className="flex h-full flex-col bg-bg text-ink">
       <header className="flex items-center justify-between border-b border-line px-6 py-4">
         <h1 className="text-lg font-medium tracking-wide">notes</h1>
         <button
@@ -30,9 +31,11 @@ export function NoteList({ notes, onSelect, onNew }: Props) {
                   onClick={() => onSelect(note.id)}
                   className="block w-full px-6 py-4 text-left hover:bg-paper"
                 >
-                  <p className="line-clamp-2 text-sm text-ink">
-                    {note.text.trim() || <span className="text-ink4">empty note</span>}
-                  </p>
+                  {note.text.trim() ? (
+                    <PreviewText text={note.text} links={note.links} className="text-sm text-ink" />
+                  ) : (
+                    <p className="text-sm text-ink4">empty note</p>
+                  )}
                   <p className="mt-1 text-xs text-ink4">
                     {note.date} · {note.time}
                   </p>
