@@ -108,7 +108,6 @@ export function SettingsSection({
 
   return (
     <div className="h-full overflow-y-auto px-8 py-8">
-      <p className="text-xs text-ink4">your space</p>
       <h1 className="text-lg font-kalam font-bold text-cream">settings</h1>
       <Underline width={48} className="mb-6 mt-1 text-amber" />
 

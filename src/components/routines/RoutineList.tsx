@@ -49,7 +49,6 @@ export function RoutineList({ routines, onSelect, onNew, onToggleDone, onPin }: 
   return (
     <div className="flex h-full flex-col bg-bg text-ink">
       <header className="border-b border-line px-6 py-4">
-        <p className="text-xs text-ink4">all routines</p>
         <h1 className="text-lg font-kalam font-bold">routines</h1>
         <Underline width={40} className="mt-1 text-amber" />
       </header>
@@ -113,7 +112,10 @@ function RoutineSection({
   const key = dateKey();
   return (
     <div>
-      <p className="px-6 pb-1 pt-4 text-xs uppercase tracking-wide text-ink4">{title}</p>
+      <div className="px-6 pb-2 pt-4">
+        <p className="text-sm font-kalam font-bold text-ink2">{title}</p>
+        <Underline width={26} className="mt-0.5 text-amber" />
+      </div>
       <ul className="divide-y divide-line">
         {routines.map((routine, i) => {
           const doneToday = !!routine.completions[key];
@@ -121,7 +123,7 @@ function RoutineSection({
             <li key={routine.id} className={routine.active ? '' : 'opacity-50'}>
               <div
                 style={{ transform: `rotate(${CARD_TILTS[i % CARD_TILTS.length]}deg)` }}
-                className="flex w-full items-center gap-3 px-6 py-4 hover:bg-paper"
+                className="flex w-full items-center gap-3 px-6 py-3 hover:bg-paper"
               >
                 <button
                   onClick={() => onToggleDone(routine.id, routine.completions)}

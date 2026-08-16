@@ -17,10 +17,10 @@ type Props = {
 };
 
 // Ported from kaori-app's FormatToolbar.tsx, now including the mic button (dictation —
-// see useDictation.ts) that was originally deferred, minus its now-purposeless leading
-// divider. Save lives in the bottom bar below (BarButton.tsx), not here — it's a
-// top-level action, not a text-formatting tool, so it belongs with the other per-screen
-// controls (due date, reminder, folder) rather than mixed into this icon row.
+// see useDictation.ts) that was originally deferred. Save lives in the bottom bar below
+// (BarButton.tsx), not here — it's a top-level action, not a text-formatting tool, so it
+// belongs with the other per-screen controls (due date, reminder, folder) rather than
+// mixed into this icon row.
 export function FormatToolbar({
   onCheckbox,
   onDotted,
@@ -31,6 +31,24 @@ export function FormatToolbar({
 }: Props) {
   return (
     <div className="flex h-[46px] items-center gap-1 border-t border-line bg-bg px-2">
+      {/* Mic gets mobile's own distinct circular-border treatment, plus a divider,
+          rather than sharing the square ToolbarButton style with the formatting
+          buttons — it's a different kind of action (dictation toggle vs. text
+          markup), not just one more item in the row. */}
+      <button
+        type="button"
+        aria-label={isListening ? 'stop dictation' : 'start dictation'}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onMicToggle}
+        className={`flex size-9 items-center justify-center rounded-full border text-amber transition-colors ${
+          isListening ? 'border-amber bg-amber/[0.13]' : 'border-line2 hover:border-amber/50'
+        }`}
+      >
+        <MicIcon size={18} />
+      </button>
+
+      <div className="mx-2 h-6 w-px bg-line2" />
+
       <ToolbarButton onClick={onCheckbox} label="insert checkbox">
         <CircleIcon size={22} />
       </ToolbarButton>
@@ -42,9 +60,6 @@ export function FormatToolbar({
       </ToolbarButton>
       <ToolbarButton onClick={onStrikethrough} label="strikethrough">
         <StrikethroughIcon size={16} />
-      </ToolbarButton>
-      <ToolbarButton onClick={onMicToggle} label={isListening ? 'stop dictation' : 'start dictation'} active={isListening}>
-        <MicIcon size={20} />
       </ToolbarButton>
     </div>
   );

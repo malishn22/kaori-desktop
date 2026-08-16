@@ -13,8 +13,6 @@ type Props = {
   onPin: (id: string, pinned: boolean) => void;
 };
 
-const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-
 export function NoteList({ notes, onSelect, onNew, onPin }: Props) {
   // sqliteNoteAdapter.list() now returns archived notes too (needed by the archived-
   // items browser in settings) — filter them out of the normal list view here, same
@@ -26,7 +24,6 @@ export function NoteList({ notes, onSelect, onNew, onPin }: Props) {
   return (
     <div className="flex h-full flex-col bg-bg text-ink">
       <header className="border-b border-line px-6 py-4">
-        <p className="text-xs text-ink4">{DAY_NAMES[new Date().getDay()]}</p>
         <h1 className="text-lg font-kalam font-bold">notes</h1>
         <Underline width={40} className="mt-1 text-amber" />
       </header>
@@ -71,14 +68,19 @@ function NoteSection({
 }) {
   return (
     <div>
-      {title && <p className="px-6 pb-1 pt-4 text-xs uppercase tracking-wide text-ink4">{title}</p>}
+      {title && (
+        <div className="px-6 pb-2 pt-4">
+          <p className="text-sm font-kalam font-bold text-ink2">{title}</p>
+          <Underline width={26} className="mt-0.5 text-amber" />
+        </div>
+      )}
       <ul className="divide-y divide-line">
         {notes.map((note, i) => (
-          <li key={note.id} className="flex items-stretch">
+          <li key={note.id} className="flex items-center hover:bg-paper">
             <button
               onClick={() => onSelect(note.id)}
               style={{ transform: `rotate(${CARD_TILTS[i % CARD_TILTS.length]}deg)` }}
-              className="min-w-0 flex-1 px-6 py-4 text-left hover:bg-paper"
+              className="min-w-0 flex-1 py-3 pl-6 pr-2 text-left"
             >
               {note.text.trim() ? (
                 <PreviewText text={note.text} links={note.links} className="text-sm text-ink" />
@@ -92,7 +94,7 @@ function NoteSection({
             <button
               onClick={() => onPin(note.id, !note.pinned)}
               aria-label={note.pinned ? 'unpin' : 'pin'}
-              className={`flex shrink-0 items-center pl-1 pr-6 transition-colors active:opacity-70 ${
+              className={`flex shrink-0 items-center pl-2 pr-6 transition-colors active:opacity-70 ${
                 note.pinned ? 'text-amber' : 'text-ink4 hover:text-amber'
               }`}
             >

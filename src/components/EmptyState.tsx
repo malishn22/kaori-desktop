@@ -1,5 +1,5 @@
 type Props = {
-  variant: 'notes' | 'tasks' | 'routines';
+  variant: 'notes' | 'tasks' | 'routines' | 'folders';
 };
 
 const NOTE_LINES = [0.6, 0.85, 0.4, 0.7, 0.55];
@@ -9,6 +9,7 @@ const VARIANT_LABEL: Record<Props['variant'], string> = {
   notes: 'notebook',
   tasks: 'tasks',
   routines: 'routines',
+  folders: 'folders',
 };
 
 // Ported from kaori-app's src/components/ui/layout/EmptyState.tsx — an illustrated
@@ -17,9 +18,11 @@ const VARIANT_LABEL: Record<Props['variant'], string> = {
 // of plain "no X yet" text. The existing bottom-bar "+ new" button in each list screen
 // stays as the create action; mobile's separate wide-labeled FAB for this state isn't
 // ported here, which would be a second, inconsistent button style for one screen state.
+// `folders` has no mobile reference (mobile has no folders empty-state illustration) —
+// reuses the plain-line style since a folder isn't a checkable item like a task/routine.
 export function EmptyState({ variant }: Props) {
-  const isNotes = variant === 'notes';
-  const lines = isNotes ? NOTE_LINES : TASK_LINES;
+  const useLines = variant === 'notes' || variant === 'folders';
+  const lines = useLines ? NOTE_LINES : TASK_LINES;
 
   return (
     <div className="flex flex-col items-center px-8 pt-16">
@@ -27,7 +30,7 @@ export function EmptyState({ variant }: Props) {
         className="relative mb-8 overflow-hidden rounded-button border border-line2 bg-paper"
         style={{ width: 220, height: 280, transform: 'rotate(-3deg)', boxShadow: 'var(--shadow-empty)' }}
       >
-        {isNotes
+        {useLines
           ? lines.map((w, i) => (
               <div
                 key={i}

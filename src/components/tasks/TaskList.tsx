@@ -28,7 +28,6 @@ export function TaskList({ tasks, folders, onSelect, onNew, onPin }: Props) {
   return (
     <div className="flex h-full flex-col bg-bg text-ink">
       <header className="border-b border-line px-6 py-4">
-        <p className="text-xs text-ink4">all tasks</p>
         <h1 className="text-lg font-kalam font-bold">tasks</h1>
         <Underline width={40} className="mt-1 text-amber" />
       </header>
@@ -76,14 +75,19 @@ function TaskSection({
 }) {
   return (
     <div>
-      {title && <p className="px-6 pb-1 pt-4 text-xs uppercase tracking-wide text-ink4">{title}</p>}
+      {title && (
+        <div className="px-6 pb-2 pt-4">
+          <p className="text-sm font-kalam font-bold text-ink2">{title}</p>
+          <Underline width={26} className="mt-0.5 text-amber" />
+        </div>
+      )}
       <ul className="divide-y divide-line">
         {tasks.map((task, i) => (
-          <li key={task.id} className="flex items-stretch">
+          <li key={task.id} className="flex items-center hover:bg-paper">
             <button
               onClick={() => onSelect(task.id)}
               style={{ transform: `rotate(${CARD_TILTS[i % CARD_TILTS.length]}deg)` }}
-              className="flex min-w-0 flex-1 items-center gap-3 px-6 py-4 text-left hover:bg-paper"
+              className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-6 pr-2 text-left"
             >
               {task.folder && (
                 <span
@@ -107,7 +111,7 @@ function TaskSection({
             <button
               onClick={() => onPin(task.id, !task.pinned)}
               aria-label={task.pinned ? 'unpin' : 'pin'}
-              className={`flex shrink-0 items-center pl-1 pr-6 transition-colors active:opacity-70 ${
+              className={`flex shrink-0 items-center pl-2 pr-6 transition-colors active:opacity-70 ${
                 task.pinned ? 'text-amber' : 'text-ink4 hover:text-amber'
               }`}
             >

@@ -2,6 +2,7 @@ import type { Folder, Note, Task } from 'kaori-core';
 import { ChevronIcon, PlusIcon, BookmarkIcon } from '../../assets/icons';
 import { Underline } from '../Underline';
 import { BarButton } from '../BarButton';
+import { EmptyState } from '../EmptyState';
 import { CARD_TILTS } from '../../constants/cardTilts';
 
 type Props = {
@@ -39,14 +40,13 @@ export function FolderList({ folders, notes, tasks, onSelect, onNew, onReorder, 
   return (
     <div className="flex h-full flex-col bg-bg text-ink">
       <header className="border-b border-line px-6 py-4">
-        <p className="text-xs text-ink4">your folders</p>
         <h1 className="text-lg font-kalam font-bold">folders</h1>
         <Underline width={40} className="mt-1 text-amber" />
       </header>
 
       <div className="flex-1 overflow-y-auto">
         {sorted.length === 0 ? (
-          <p className="px-6 py-10 text-center text-sm text-ink4">no folders yet</p>
+          <EmptyState variant="folders" />
         ) : (
           <ul className="divide-y divide-line">
             {sorted.map((folder, i) => {
