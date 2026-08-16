@@ -5,7 +5,7 @@ import { NoteEditor, type NoteEditorHandle } from '../NoteEditor';
 import { FormatToolbar } from '../FormatToolbar';
 import { FormattedView } from '../FormattedView';
 import { DueDatePicker } from './DueDatePicker';
-import { ReminderTimeInput } from '../ReminderTimeInput';
+import { ReminderTimePicker } from '../ReminderTimePicker';
 
 type Props = {
   task: Task | null; // null = creating a new task
@@ -142,7 +142,7 @@ export function TaskDetail({ task, folders, onBack, onCreate, onSave, onToggleDo
           />
           <div className="flex flex-wrap items-center gap-3 border-t border-line px-6 py-4">
             <DueDatePicker value={draftDueDate} onChange={setDraftDueDate} />
-            {draftDueDate && <ReminderTimeInput value={draftReminderTime} onChange={setDraftReminderTime} />}
+            {draftDueDate && <ReminderTimePicker value={draftReminderTime} onChange={setDraftReminderTime} />}
             {folders.length > 0 && (
               <select
                 value={draftFolderId ?? ''}

@@ -5,7 +5,7 @@ import { NoteEditor, type NoteEditorHandle } from '../NoteEditor';
 import { FormatToolbar } from '../FormatToolbar';
 import { FormattedView } from '../FormattedView';
 import { WeekdaySelector } from './WeekdaySelector';
-import { ReminderTimeInput } from '../ReminderTimeInput';
+import { ReminderTimePicker } from '../ReminderTimePicker';
 
 type Props = {
   routine: Routine | null; // null = creating a new routine
@@ -132,7 +132,7 @@ export function RoutineDetail({ routine, onBack, onCreate, onSave, onToggleDone,
           />
           <div className="flex flex-col gap-3 border-t border-line px-6 py-4">
             <WeekdaySelector selected={draftDays} onToggle={toggleDraftDay} onSetAll={setDraftDays} />
-            <ReminderTimeInput value={draftReminderTime} onChange={setDraftReminderTime} />
+            <ReminderTimePicker value={draftReminderTime} onChange={setDraftReminderTime} />
           </div>
         </>
       )}

@@ -63,6 +63,8 @@ const CREATE_TASKS_ROUTINES_FOLDERS_TABLES: &str = "
     );
 ";
 
+mod notifications;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Additive migrations only — never edit an already-shipped version, installed DBs
@@ -89,6 +91,12 @@ pub fn run() {
                 .add_migrations("sqlite:kaori.db", migrations)
                 .build(),
         )
+        .invoke_handler(tauri::generate_handler![
+            notifications::schedule_reminder,
+            notifications::cancel_reminder,
+            notifications::request_notification_auth,
+            notifications::list_pending_reminder_ids
+        ])
         .setup(|app| {
             // Basic native menu bar: App/Edit/Window. Kept minimal for this v1 —
             // no custom File items, no auto-updater/tray, that's later polish.
