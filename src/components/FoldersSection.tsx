@@ -58,6 +58,7 @@ export function FoldersSection({
       onSelect={(id) => setView({ screen: 'detail', folderId: id })}
       onNew={() => setView({ screen: 'detail', folderId: null })}
       onReorder={reorderFolders}
+      onPin={pinFolder}
     />
   );
 }

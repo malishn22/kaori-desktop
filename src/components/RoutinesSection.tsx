@@ -50,6 +50,7 @@ export function RoutinesSection({
       onSelect={(id) => setView({ screen: 'detail', routineId: id })}
       onNew={() => setView({ screen: 'detail', routineId: null })}
       onToggleDone={toggleRoutineDone}
+      onPin={pinRoutine}
     />
   );
 }

@@ -42,6 +42,7 @@ export function NotesSection({ notes, addNote, updateNote, deleteNote, pinNote, 
       notes={notes}
       onSelect={(id) => setView({ screen: 'detail', noteId: id })}
       onNew={() => setView({ screen: 'detail', noteId: null })}
+      onPin={pinNote}
     />
   );
 }

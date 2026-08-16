@@ -123,6 +123,7 @@ export function NoteDetail({ note, onBack, onCreate, onSave, onDelete, onPin, on
       {mode === 'view' && !isNew ? (
         <div className="flex-1 overflow-y-auto px-6 py-5">
           <FormattedView text={note.text} links={note.links} onCheckboxToggle={handleCheckboxToggle} />
+          <p className="mt-4 text-sm text-ink3">{wordCount(note.text)} words</p>
         </div>
       ) : (
         <NoteEditor
@@ -154,4 +155,8 @@ export function NoteDetail({ note, onBack, onCreate, onSave, onDelete, onPin, on
       )}
     </div>
   );
+}
+
+function wordCount(text: string): number {
+  return text.trim().split(/\s+/).filter(Boolean).length;
 }

@@ -2,7 +2,8 @@ import type { Task, Folder } from 'kaori-core';
 import { PreviewText } from '../PreviewText';
 import { Underline } from '../Underline';
 import { BarButton } from '../BarButton';
-import { PlusIcon } from '../../assets/icons';
+import { EmptyState } from '../EmptyState';
+import { PlusIcon, BookmarkIcon } from '../../assets/icons';
 import { CARD_TILTS } from '../../constants/cardTilts';
 
 type Props = {
@@ -10,11 +11,12 @@ type Props = {
   folders: Folder[];
   onSelect: (id: string) => void;
   onNew: () => void;
+  onPin: (id: string, pinned: boolean) => void;
 };
 
 // Pinned/unpinned sections, !archived && !done, array order (newest-first since
 // addTask prepends) — matches kaori-app's app/(tabs)/tasks.tsx.
-export function TaskList({ tasks, folders, onSelect, onNew }: Props) {
+export function TaskList({ tasks, folders, onSelect, onNew, onPin }: Props) {
   const visible = tasks.filter((t) => !t.archived && !t.done);
   const pinned = visible.filter((t) => t.pinned);
   const unpinned = visible.filter((t) => !t.pinned);
@@ -26,23 +28,25 @@ export function TaskList({ tasks, folders, onSelect, onNew }: Props) {
   return (
     <div className="flex h-full flex-col bg-bg text-ink">
       <header className="border-b border-line px-6 py-4">
+        <p className="text-xs text-ink4">all tasks</p>
         <h1 className="text-lg font-kalam font-bold">tasks</h1>
         <Underline width={40} className="mt-1 text-amber" />
       </header>
 
       <div className="flex-1 overflow-y-auto">
         {visible.length === 0 ? (
-          <p className="px-6 py-10 text-center text-sm text-ink4">no tasks yet</p>
+          <EmptyState variant="tasks" />
         ) : (
           <>
             {pinned.length > 0 && (
-              <TaskSection title="pinned" tasks={pinned} onSelect={onSelect} folderColor={folderColor} />
+              <TaskSection title="pinned" tasks={pinned} onSelect={onSelect} onPin={onPin} folderColor={folderColor} />
             )}
             {unpinned.length > 0 && (
               <TaskSection
                 title={pinned.length > 0 ? 'tasks' : undefined}
                 tasks={unpinned}
                 onSelect={onSelect}
+                onPin={onPin}
                 folderColor={folderColor}
               />
             )}
@@ -61,11 +65,13 @@ function TaskSection({
   title,
   tasks,
   onSelect,
+  onPin,
   folderColor,
 }: {
   title?: string;
   tasks: Task[];
   onSelect: (id: string) => void;
+  onPin: (id: string, pinned: boolean) => void;
   folderColor: (id: string | null) => string | undefined;
 }) {
   return (
@@ -73,11 +79,11 @@ function TaskSection({
       {title && <p className="px-6 pb-1 pt-4 text-xs uppercase tracking-wide text-ink4">{title}</p>}
       <ul className="divide-y divide-line">
         {tasks.map((task, i) => (
-          <li key={task.id}>
+          <li key={task.id} className="flex items-stretch">
             <button
               onClick={() => onSelect(task.id)}
               style={{ transform: `rotate(${CARD_TILTS[i % CARD_TILTS.length]}deg)` }}
-              className="flex w-full items-center gap-3 px-6 py-4 text-left hover:bg-paper"
+              className="flex min-w-0 flex-1 items-center gap-3 px-6 py-4 text-left hover:bg-paper"
             >
               {task.folder && (
                 <span
@@ -97,6 +103,15 @@ function TaskSection({
                   </p>
                 )}
               </div>
+            </button>
+            <button
+              onClick={() => onPin(task.id, !task.pinned)}
+              aria-label={task.pinned ? 'unpin' : 'pin'}
+              className={`flex shrink-0 items-center pl-1 pr-6 transition-colors active:opacity-70 ${
+                task.pinned ? 'text-amber' : 'text-ink4 hover:text-amber'
+              }`}
+            >
+              <BookmarkIcon size={15} filled={task.pinned} />
             </button>
           </li>
         ))}

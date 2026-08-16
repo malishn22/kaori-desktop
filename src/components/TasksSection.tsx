@@ -54,6 +54,7 @@ export function TasksSection({
       folders={folders}
       onSelect={(id) => setView({ screen: 'detail', taskId: id })}
       onNew={() => setView({ screen: 'detail', taskId: null })}
+      onPin={pinTask}
     />
   );
 }

@@ -42,3 +42,29 @@ export const ChevronIcon = icon(ChevSvg, 18);
 export const PlusIcon = icon(PlusSvg, 18);
 export const MicIcon = icon(MicSvg, 20);
 export const MoreIcon = icon(MoreSvg, 20);
+
+// Not built through the icon() factory like the others above — needs a `filled` prop
+// (solid amber when pinned vs. outline otherwise), mirroring kaori-app's
+// assets/icons/index.tsx BookmarkIcon which takes an explicit fill instead of deriving
+// it from currentColor alone.
+export function BookmarkIcon({
+  size = 16,
+  className,
+  filled = false,
+}: {
+  size?: number;
+  className?: string;
+  filled?: boolean;
+}) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className}>
+      <path
+        d="M6 4h12v17l-6-4-6 4V4z"
+        fill={filled ? 'currentColor' : 'none'}
+        stroke="currentColor"
+        strokeWidth={1.4}
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

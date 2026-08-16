@@ -10,6 +10,7 @@ import { DetailMenu } from '../DetailMenu';
 import { BarButton } from '../BarButton';
 import { ChevronIcon, EditIcon, CheckIcon } from '../../assets/icons';
 import { useDictation } from '../../hooks/useDictation';
+import { cancelTaskReminder } from '../../native/notifications';
 
 type Props = {
   task: Task | null; // null = creating a new task
@@ -149,6 +150,9 @@ export function TaskDetail({
               <DetailMenu
                 items={[
                   { label: task.pinned ? 'unpin' : 'pin', onClick: () => onPin(task.id, !task.pinned) },
+                  ...(task.reminderAt
+                    ? [{ label: 'mute reminder', onClick: () => cancelTaskReminder(task.id) }]
+                    : []),
                   { label: task.archived ? 'unarchive' : 'archive', onClick: () => onArchive(task.id, !task.archived) },
                   { label: 'delete', confirmLabel: 'tap again to confirm', onClick: () => onDelete(task.id) },
                 ]}
@@ -160,6 +164,14 @@ export function TaskDetail({
 
       {mode === 'view' && !isNew ? (
         <div className="flex-1 overflow-y-auto px-6 py-5">
+          {task.done && (
+            <p
+              className="mb-3 inline-block rounded-lg px-2.5 py-1 text-xs text-amber"
+              style={{ backgroundColor: 'color-mix(in srgb, var(--color-amber) 13%, transparent)' }}
+            >
+              completed
+            </p>
+          )}
           <button
             onClick={() => onToggleDone(task.id, task.done)}
             className="mb-4 flex items-center gap-2 text-sm text-ink3 hover:text-ink"
@@ -172,9 +184,12 @@ export function TaskDetail({
             {task.done ? 'done' : 'mark done'}
           </button>
           <FormattedView text={task.title} links={task.links} onCheckboxToggle={handleCheckboxToggle} />
-          {task.dueDate && (
+          {(task.dueDate || (task.reminderAt && !task.done)) && (
             <p className="mt-4 text-sm text-ink3">
-              due {new Date(task.dueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+              {task.dueDate &&
+                `due ${new Date(task.dueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`}
+              {task.dueDate && task.reminderAt && !task.done && <span className="mx-1.5 opacity-40">·</span>}
+              {task.reminderAt && !task.done && <span className="text-amber">{formatReminderTime(task.reminderAt)}</span>}
             </p>
           )}
         </div>
@@ -230,4 +245,13 @@ export function TaskDetail({
 function isoToHHMM(iso: string): string {
   const d = new Date(iso);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function formatReminderTime(iso: string): string {
+  const d = new Date(iso);
+  const hours = d.getHours();
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  const displayHour = hours % 12 === 0 ? 12 : hours % 12;
+  const displayMin = String(d.getMinutes()).padStart(2, '0');
+  return `${displayHour}:${displayMin} ${ampm}`;
 }

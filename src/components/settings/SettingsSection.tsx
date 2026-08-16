@@ -108,6 +108,7 @@ export function SettingsSection({
 
   return (
     <div className="h-full overflow-y-auto px-8 py-8">
+      <p className="text-xs text-ink4">your space</p>
       <h1 className="text-lg font-kalam font-bold text-cream">settings</h1>
       <Underline width={48} className="mb-6 mt-1 text-amber" />
 
@@ -124,7 +125,8 @@ export function SettingsSection({
       />
 
       <section className="mb-8">
-        <h2 className="mb-3 text-xs uppercase tracking-wide text-ink4">feel</h2>
+        <h2 className="text-xs uppercase tracking-wide text-ink4">feel</h2>
+        <Underline width={28} className="mb-3 mt-1 text-amber" />
         <div className="divide-y divide-line rounded-2xl border border-line">
           <Row label="theme">
             <OptionPicker value={settings.tone} options={TONE_OPTIONS} onChange={(tone) => updateSettings({ tone })} />
@@ -141,7 +143,8 @@ export function SettingsSection({
       </section>
 
       <section className="mb-8">
-        <h2 className="mb-3 text-xs uppercase tracking-wide text-ink4">notifications</h2>
+        <h2 className="text-xs uppercase tracking-wide text-ink4">notifications</h2>
+        <Underline width={28} className="mb-3 mt-1 text-amber" />
         <div className="divide-y divide-line rounded-2xl border border-line">
           <Row label="reminders">
             <ToggleSwitch
@@ -157,7 +160,8 @@ export function SettingsSection({
       </section>
 
       <section className="mb-8">
-        <h2 className="mb-3 text-xs uppercase tracking-wide text-ink4">archive</h2>
+        <h2 className="text-xs uppercase tracking-wide text-ink4">archive</h2>
+        <Underline width={28} className="mb-3 mt-1 text-amber" />
         <div className="rounded-2xl border border-line">
           <Row label={`${archivedCount} archived item${archivedCount === 1 ? '' : 's'}`}>
             <button
@@ -172,7 +176,8 @@ export function SettingsSection({
       </section>
 
       <section className="mb-8">
-        <h2 className="mb-3 text-xs uppercase tracking-wide text-ink4">sync</h2>
+        <h2 className="text-xs uppercase tracking-wide text-ink4">sync</h2>
+        <Underline width={28} className="mb-3 mt-1 text-amber" />
         <div className="divide-y divide-line rounded-2xl border border-line">
           <div className="flex items-center justify-between px-4 py-3.5">
             <div>

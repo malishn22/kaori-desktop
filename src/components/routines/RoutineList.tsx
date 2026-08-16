@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import type { Routine } from 'kaori-core';
-import { nextOccurrence, formatTimeOfDay, dateKey } from 'kaori-core';
+import { nextOccurrence, formatTimeOfDay, dateKey, DAY_LABELS, WEEK_ORDER } from 'kaori-core';
 import { PreviewText } from '../PreviewText';
 import { Underline } from '../Underline';
 import { BarButton } from '../BarButton';
-import { PlusIcon } from '../../assets/icons';
+import { EmptyState } from '../EmptyState';
+import { PlusIcon, BookmarkIcon } from '../../assets/icons';
 import { CARD_TILTS } from '../../constants/cardTilts';
 
 type Props = {
@@ -12,6 +13,7 @@ type Props = {
   onSelect: (id: string) => void;
   onNew: () => void;
   onToggleDone: (id: string, currentCompletions: Record<string, boolean>) => void;
+  onPin: (id: string, pinned: boolean) => void;
 };
 
 function nextFireMs(daysOfWeek: number[], reminderTime: string | null): number {
@@ -23,7 +25,7 @@ function nextFireMs(daysOfWeek: number[], reminderTime: string | null): number {
 // Pinned / today / other sections — matches kaori-app's app/(tabs)/routines.tsx sort
 // logic exactly. Filters !archived only (paused routines still show, dimmed) since
 // pausing (active:false) is independent of archiving.
-export function RoutineList({ routines, onSelect, onNew, onToggleDone }: Props) {
+export function RoutineList({ routines, onSelect, onNew, onToggleDone, onPin }: Props) {
   const active = useMemo(() => routines.filter((r) => !r.archived), [routines]);
   const pinned = useMemo(() => active.filter((r) => r.pinned), [active]);
 
@@ -47,17 +49,24 @@ export function RoutineList({ routines, onSelect, onNew, onToggleDone }: Props) 
   return (
     <div className="flex h-full flex-col bg-bg text-ink">
       <header className="border-b border-line px-6 py-4">
+        <p className="text-xs text-ink4">all routines</p>
         <h1 className="text-lg font-kalam font-bold">routines</h1>
         <Underline width={40} className="mt-1 text-amber" />
       </header>
 
       <div className="flex-1 overflow-y-auto">
         {active.length === 0 ? (
-          <p className="px-6 py-10 text-center text-sm text-ink4">no routines yet</p>
+          <EmptyState variant="routines" />
         ) : (
           <>
             {pinned.length > 0 && (
-              <RoutineSection title="pinned" routines={pinned} onSelect={onSelect} onToggleDone={onToggleDone} />
+              <RoutineSection
+                title="pinned"
+                routines={pinned}
+                onSelect={onSelect}
+                onToggleDone={onToggleDone}
+                onPin={onPin}
+              />
             )}
             {todayRoutines.length > 0 && (
               <RoutineSection
@@ -65,6 +74,7 @@ export function RoutineList({ routines, onSelect, onNew, onToggleDone }: Props) 
                 routines={todayRoutines}
                 onSelect={onSelect}
                 onToggleDone={onToggleDone}
+                onPin={onPin}
               />
             )}
             {otherRoutines.length > 0 && (
@@ -73,6 +83,7 @@ export function RoutineList({ routines, onSelect, onNew, onToggleDone }: Props) 
                 routines={otherRoutines}
                 onSelect={onSelect}
                 onToggleDone={onToggleDone}
+                onPin={onPin}
               />
             )}
           </>
@@ -91,11 +102,13 @@ function RoutineSection({
   routines,
   onSelect,
   onToggleDone,
+  onPin,
 }: {
   title: string;
   routines: Routine[];
   onSelect: (id: string) => void;
   onToggleDone: (id: string, currentCompletions: Record<string, boolean>) => void;
+  onPin: (id: string, pinned: boolean) => void;
 }) {
   const key = dateKey();
   return (
@@ -128,9 +141,35 @@ function RoutineSection({
                   ) : (
                     <p className="text-sm text-ink4">untitled routine</p>
                   )}
-                  {routine.reminderTime && (
-                    <p className="mt-1 text-xs text-ink4">{formatTimeOfDay(routine.reminderTime)}</p>
-                  )}
+                  <div className="mt-1.5 flex items-center gap-2.5">
+                    <div className="flex gap-1">
+                      {WEEK_ORDER.map((day) => {
+                        const dayActive = routine.daysOfWeek.includes(day);
+                        return (
+                          <span
+                            key={day}
+                            className={`flex size-3.5 items-center justify-center rounded-full text-[9px] leading-none ${
+                              dayActive ? 'bg-amber/15 text-amber' : 'text-ink4'
+                            }`}
+                          >
+                            {DAY_LABELS[day]}
+                          </span>
+                        );
+                      })}
+                    </div>
+                    {routine.reminderTime && (
+                      <p className="text-xs text-ink4">{formatTimeOfDay(routine.reminderTime)}</p>
+                    )}
+                  </div>
+                </button>
+                <button
+                  onClick={() => onPin(routine.id, !routine.pinned)}
+                  aria-label={routine.pinned ? 'unpin' : 'pin'}
+                  className={`flex shrink-0 items-center transition-colors active:opacity-70 ${
+                    routine.pinned ? 'text-amber' : 'text-ink4 hover:text-amber'
+                  }`}
+                >
+                  <BookmarkIcon size={15} filled={routine.pinned} />
                 </button>
               </div>
             </li>

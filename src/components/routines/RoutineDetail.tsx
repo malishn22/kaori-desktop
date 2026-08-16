@@ -10,6 +10,7 @@ import { DetailMenu } from '../DetailMenu';
 import { BarButton } from '../BarButton';
 import { ChevronIcon, EditIcon, CheckIcon } from '../../assets/icons';
 import { useDictation } from '../../hooks/useDictation';
+import { cancelRoutineReminders } from '../../native/notifications';
 
 type Props = {
   routine: Routine | null; // null = creating a new routine
@@ -135,6 +136,9 @@ export function RoutineDetail({
                     onClick: () => onSave(routine.id, { active: !routine.active }),
                   },
                   { label: routine.pinned ? 'unpin' : 'pin', onClick: () => onPin(routine.id, !routine.pinned) },
+                  ...(routine.reminderTime
+                    ? [{ label: 'mute reminder', onClick: () => cancelRoutineReminders(routine.id) }]
+                    : []),
                   {
                     label: routine.archived ? 'unarchive' : 'archive',
                     onClick: () => onArchive(routine.id, !routine.archived),
