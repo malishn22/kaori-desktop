@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNotes } from './hooks/useNotes';
 import { NoteList } from './components/NoteList';
-import { NoteEditor } from './components/NoteEditor';
+import { NoteDetail } from './components/NoteDetail';
 
 type View = { screen: 'list' } | { screen: 'editor'; noteId: string | null };
 
@@ -20,7 +20,7 @@ function App() {
   if (view.screen === 'editor') {
     const note = view.noteId ? (notes.find((n) => n.id === view.noteId) ?? null) : null;
     return (
-      <NoteEditor
+      <NoteDetail
         note={note}
         onBack={() => setView({ screen: 'list' })}
         onCreate={async (text) => {
@@ -28,8 +28,9 @@ function App() {
           setView({ screen: 'list' });
         }}
         onSave={async (id, text) => {
+          // Intentionally doesn't navigate — NoteDetail switches itself back to view
+          // mode locally, showing the freshly-saved text read-only.
           await updateNote(id, { text });
-          setView({ screen: 'list' });
         }}
         onDelete={async (id) => {
           await deleteNote(id);
