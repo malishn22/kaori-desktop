@@ -4,11 +4,13 @@ import { NotesSection } from './components/NotesSection';
 import { TasksSection } from './components/TasksSection';
 import { RoutinesSection } from './components/RoutinesSection';
 import { FoldersSection } from './components/FoldersSection';
+import { CanvasSection } from './components/canvas/CanvasSection';
 import { SettingsSection } from './components/settings/SettingsSection';
 import { useNotes } from './hooks/useNotes';
 import { useTasks } from './hooks/useTasks';
 import { useRoutines } from './hooks/useRoutines';
 import { useFolders } from './hooks/useFolders';
+import { useCanvases } from './hooks/useCanvases';
 import { useSettings } from './hooks/useSettings';
 import { useProfile } from './hooks/useProfile';
 import { requestNotificationAuth, rescheduleAll } from './native/notifications';
@@ -23,6 +25,7 @@ function App() {
   const tasksData = useTasks();
   const routinesData = useRoutines();
   const foldersData = useFolders(notesData.refresh, tasksData.refresh);
+  const canvasData = useCanvases();
   const settingsData = useSettings();
   const profileData = useProfile();
 
@@ -31,6 +34,7 @@ function App() {
     tasksData.loaded &&
     routinesData.loaded &&
     foldersData.loaded &&
+    canvasData.loaded &&
     settingsData.loaded &&
     profileData.loaded;
 
@@ -67,6 +71,7 @@ function App() {
         {section === 'folders' && (
           <FoldersSection {...foldersData} notes={notesData.notes} tasks={tasksData.tasks} />
         )}
+        {section === 'canvas' && <CanvasSection {...canvasData} />}
         {section === 'settings' && (
           <SettingsSection
             {...settingsData}

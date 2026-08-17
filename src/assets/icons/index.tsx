@@ -43,6 +43,21 @@ export const PlusIcon = icon(PlusSvg, 18);
 export const MicIcon = icon(MicSvg, 20);
 export const MoreIcon = icon(MoreSvg, 20);
 
+// Also hand-written rather than file-backed: the sidebar's canvas entry needs a glyph
+// that reads as "drawing surface" (a framed sheet with a stroke across it), and there's
+// no existing .svg in this folder close enough to reuse. Same currentColor convention as
+// the factory-built icons above.
+export function CanvasIcon({ size = 20, className }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className}>
+      <g fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+        <rect x={3.5} y={4.5} width={17} height={15} rx={2.5} />
+        <path d="M7 15c1.6-4 3-5.5 4-4s-.5 5 1 5.5 2.5-2.5 3-4.5" />
+      </g>
+    </svg>
+  );
+}
+
 // Not built through the icon() factory like the others above — needs a `filled` prop
 // (solid amber when pinned vs. outline otherwise), mirroring kaori-app's
 // assets/icons/index.tsx BookmarkIcon which takes an explicit fill instead of deriving

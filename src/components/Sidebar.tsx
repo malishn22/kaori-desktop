@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
-import { CircleIcon, TaskIcon, RoutineIcon, FolderIcon, SettingsIcon } from '../assets/icons';
+import { CircleIcon, TaskIcon, RoutineIcon, FolderIcon, CanvasIcon, SettingsIcon } from '../assets/icons';
 
-export type Section = 'notes' | 'tasks' | 'routines' | 'folders' | 'settings';
+export type Section = 'notes' | 'tasks' | 'routines' | 'folders' | 'canvas' | 'settings';
 
 type Props = {
   current: Section;
@@ -13,6 +13,7 @@ const ITEMS: { key: Section; label: string; Icon: ComponentType<{ size?: number;
   { key: 'tasks', label: 'tasks', Icon: TaskIcon },
   { key: 'routines', label: 'routines', Icon: RoutineIcon },
   { key: 'folders', label: 'folders', Icon: FolderIcon },
+  { key: 'canvas', label: 'canvas', Icon: CanvasIcon },
 ];
 
 // Left sidebar — the conventional desktop-app navigation pattern, replacing kaori-app's
