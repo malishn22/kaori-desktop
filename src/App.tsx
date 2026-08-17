@@ -14,6 +14,7 @@ import { useCanvases } from './hooks/useCanvases';
 import { useSettings } from './hooks/useSettings';
 import { useProfile } from './hooks/useProfile';
 import { requestNotificationAuth, rescheduleAll } from './native/notifications';
+import { pruneOrphanedCanvasFiles } from './storage/sqliteCanvasFileStore';
 
 // Thin shell: owns which section is active + all four data hooks (lifted here, not
 // owned per-section) so useFolders' cascade actions (deleteFolder/archiveFolder, which
@@ -37,6 +38,18 @@ function App() {
     canvasData.loaded &&
     settingsData.loaded &&
     profileData.loaded;
+
+  // Collect image files no scene references any more. Deleting a canvas prunes its own
+  // images immediately, but removing an image *from* a canvas leaves the bytes behind —
+  // this is what eventually reclaims those. Startup is the one moment no editor can be
+  // open, which is what makes it safe: the check reads persisted scenes, and the editor
+  // saves on a debounce (see the note on pruneOrphanedCanvasFiles).
+  useEffect(() => {
+    if (!allLoaded) return;
+    void pruneOrphanedCanvasFiles().catch(() => {
+      // Reclaiming disk is never worth interrupting a launch over.
+    });
+  }, [allLoaded]);
 
   // Launch-time reconciliation: request notification auth once, then reschedule
   // everything — bounds the "routine reminders go stale after ~1 week unopened"

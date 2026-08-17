@@ -3,6 +3,7 @@ import type { Canvas } from 'kaori-core';
 import { createCanvasActions } from 'kaori-core';
 import { sqliteCanvasAdapter } from '../storage/sqliteCanvasAdapter';
 import { sqliteCanvasSceneStore } from '../storage/sqliteCanvasSceneStore';
+import { pruneOrphanedCanvasFiles } from '../storage/sqliteCanvasFileStore';
 
 const canvasActions = createCanvasActions(sqliteCanvasAdapter, sqliteCanvasSceneStore);
 
@@ -52,6 +53,10 @@ export function useCanvases() {
   const deleteCanvas = useCallback(
     async (id: string) => {
       await canvasActions.deleteCanvas(id);
+      // Awaited before pruning, so the deleted canvas's scene is already gone and its
+      // images read as orphaned. Safe here because deleting closes the editor — see the
+      // timing note on pruneOrphanedCanvasFiles.
+      await pruneOrphanedCanvasFiles();
       await refresh();
     },
     [refresh],

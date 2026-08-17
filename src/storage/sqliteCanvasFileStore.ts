@@ -1,5 +1,6 @@
 import Database from '@tauri-apps/plugin-sql';
 import type { CanvasFile, CanvasFileStorage } from 'kaori-core';
+import { parseScene } from 'kaori-core';
 
 // Image bytes, in their own table (migration 6) rather than inside the scene blob — a
 // scene is rewritten on every debounced save and a photo would ride along on each one.
@@ -52,6 +53,30 @@ function decodeStored(text: string): Uint8Array {
     }
   }
   return fromBase64(text);
+}
+
+// Deletes every stored file no scene references any more — images left behind when a
+// canvas was deleted, or when an image element was removed from one.
+//
+// TIMING MATTERS. This reads the *persisted* scenes, and the editor saves on a debounce,
+// so a file referenced only by an unsaved in-memory scene would look orphaned and be
+// deleted out from under a picture the user just pasted. Call it when no editor is open:
+// at startup, or immediately after an awaited canvas delete. Never on a timer.
+export async function pruneOrphanedCanvasFiles(): Promise<number> {
+  const db = await getDb();
+  const scenes = await db.select<{ scene: string }[]>('SELECT scene FROM canvases');
+
+  const referenced = new Set<string>();
+  for (const row of scenes) {
+    for (const el of parseScene(row.scene).elements) {
+      if (el.kind === 'image') referenced.add(el.fileId);
+    }
+  }
+
+  const before = await db.select<{ n: number }[]>('SELECT COUNT(*) AS n FROM canvas_files');
+  await sqliteCanvasFileStore.prune([...referenced]);
+  const after = await db.select<{ n: number }[]>('SELECT COUNT(*) AS n FROM canvas_files');
+  return (before[0]?.n ?? 0) - (after[0]?.n ?? 0);
 }
 
 export const sqliteCanvasFileStore: CanvasFileStorage = {

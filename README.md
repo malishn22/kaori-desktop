@@ -9,6 +9,17 @@ This template should help get you started developing with Tauri, React and Types
 ## Docs
 
 kaori-desktop shares its reference docs and roadmap with kaori-app — see
-[../kaori-app/docs/](../kaori-app/docs/), in particular
-[roadmap.md](../kaori-app/docs/roadmap.md) for planned future work (cloud
-sync, drawing/whiteboard integration).
+[../kaori-app/docs/](../kaori-app/docs/). Most relevant here:
+
+- [canvas.md](../kaori-app/docs/canvas.md) — the drawing canvas, which is
+  desktop-only today.
+- [roadmap.md](../kaori-app/docs/roadmap.md) — planned work: cloud sync, and
+  bringing the canvas to mobile.
+
+## Scripts
+
+- `npm run dev:mac` — Tauri dev window plus a `kaori-core` watcher. Without the
+  watcher, edits to kaori-core appear to do nothing: this package resolves core's
+  `dist/`, so Vite hot-reloads stale JavaScript.
+- `npm run bundle:mac` — release `.app` + `.dmg`. Add `-- --universal` to also
+  cover Intel Macs.
