@@ -93,10 +93,12 @@ function App() {
             routines={routinesData.routines}
             notes={notesData.notes}
             folders={foldersData.folders}
+            canvases={canvasData.canvases}
             archiveNote={notesData.archiveNote}
             archiveTask={tasksData.archiveTask}
             archiveRoutine={routinesData.archiveRoutine}
             archiveFolder={foldersData.archiveFolder}
+            archiveCanvas={canvasData.archiveCanvas}
           />
         )}
       </div>

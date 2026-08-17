@@ -19,7 +19,7 @@ import {
   containerOf,
   dashArrayFor,
   isContainer,
-  layoutBoundText,
+  boundTextPatches,
   layoutText,
   reorder,
   stylePatchFor,
@@ -170,27 +170,11 @@ export function StylePanel({ state, dispatch }: Props) {
       const next = { ...el, ...narrowed } as TextElement;
       const owner = containerOf(state.elements, el.id);
       if (owner) {
-        const laid = layoutBoundText(
-          owner,
-          next.text,
-          next.fontSize,
-          next.align,
-          next.verticalAlign ?? 'middle',
-          measurerFor(next),
-        );
-        patches[el.id] = {
-          ...narrowed,
-          lines: laid.lines,
-          x: laid.x,
-          y: laid.y,
-          w: laid.w,
-          h: laid.h,
-        } as Partial<CanvasElement>;
-        // A larger font can outgrow the shape, so the container moves in the same patch
-        // and the whole change stays one undo step.
-        if (laid.containerHeight !== owner.h) {
-          patches[owner.id] = { h: laid.containerHeight } as Partial<CanvasElement>;
-        }
+        // boundTextPatches returns the label's geometry and, when a larger font outgrows
+        // the shape, the container's new height — together, so the whole change is one
+        // undo step.
+        Object.assign(patches, boundTextPatches(owner, next, measurerFor(next)));
+        patches[el.id] = { ...patches[el.id], ...narrowed } as Partial<CanvasElement>;
       } else {
         const laid = layoutText(next.text, 0, next.fontSize, measurerFor(next));
         patches[el.id] = {

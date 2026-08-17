@@ -1,5 +1,11 @@
 import { memo } from 'react';
-import type { CanvasElement, FrameElement, ImageElement, RotationFrame } from 'kaori-core';
+import type {
+  CanvasElement,
+  ColorToken,
+  FrameElement,
+  ImageElement,
+  RotationFrame,
+} from 'kaori-core';
 import { TEXT_LINE_HEIGHT, arrowHeadFor, dashArrayFor, isStrokeElement, pathDFor } from 'kaori-core';
 import { cssColor } from './colors';
 import { fontString } from './measureText';
@@ -11,10 +17,15 @@ export const ElementView = memo(function ElementView({
   el,
   frame,
   imageUrl,
+  strokeOverride,
 }: {
   el: CanvasElement;
   frame?: RotationFrame | null;
   imageUrl?: string;
+  // Set for a label sitting on a light fill, where its own near-white stroke would be
+  // unreadable. Decided by core from the container's fill *token*, so this stays a token and
+  // still resolves through the CSS variables — no concrete palette needed here.
+  strokeOverride?: ColorToken | null;
 }) {
   // Rotation is applied as one wrapping transform rather than baked into each shape's
   // coordinates, so every geometry calculation underneath stays axis-aligned. A bound
@@ -22,19 +33,21 @@ export const ElementView = memo(function ElementView({
   if (frame) {
     return (
       <g transform={`rotate(${(frame.angle * 180) / Math.PI} ${frame.cx} ${frame.cy})`}>
-        <ElementView el={el} imageUrl={imageUrl} />
+        <ElementView el={el} imageUrl={imageUrl} strokeOverride={strokeOverride} />
       </g>
     );
   }
-  return <UnrotatedElement el={el} imageUrl={imageUrl} />;
+  return <UnrotatedElement el={el} imageUrl={imageUrl} strokeOverride={strokeOverride} />;
 });
 
 const UnrotatedElement = function UnrotatedElement({
   el,
   imageUrl,
+  strokeOverride,
 }: {
   el: CanvasElement;
   imageUrl?: string;
+  strokeOverride?: ColorToken | null;
 }) {
   if (el.kind === 'image') {
     // No url yet means the bytes are still coming back from SQLite. A faint placeholder
@@ -86,17 +99,19 @@ const UnrotatedElement = function UnrotatedElement({
       </g>
     );
   }
-  return <ShapeElement el={el} />;
+  return <ShapeElement el={el} strokeOverride={strokeOverride} />;
 };
 
 // Images are handled above and excluded here, which is what lets the text branch at the
 // bottom narrow cleanly to TextElement.
 const ShapeElement = function ShapeElement({
   el,
+  strokeOverride,
 }: {
   el: Exclude<CanvasElement, ImageElement | FrameElement>;
+  strokeOverride?: ColorToken | null;
 }) {
-  const stroke = cssColor(el.stroke);
+  const stroke = cssColor(strokeOverride ?? el.stroke);
   const fill = el.fill === null ? 'none' : cssColor(el.fill);
   // undefined for solid, so the attribute is omitted entirely rather than set to "none".
   const dashArray = dashArrayFor(el.dash, el.strokeWidth);

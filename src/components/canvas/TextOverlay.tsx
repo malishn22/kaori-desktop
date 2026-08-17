@@ -5,7 +5,8 @@ import {
   TEXT_LINE_HEIGHT,
   containerOf,
   editingElement,
-  layoutBoundText,
+  labelStrokeFor,
+  layoutBoundTextFor,
   layoutText,
   sceneToScreen,
 } from 'kaori-core';
@@ -56,12 +57,9 @@ export function TextOverlay({ state, dispatch }: Props) {
   const editedContainer = el?.kind === 'text' ? containerOf(state.elements, el.id) : null;
   const grownHeight =
     editedContainer && el?.kind === 'text' && baseRef.current
-      ? layoutBoundText(
+      ? layoutBoundTextFor(
           { ...editedContainer, h: baseRef.current.h },
-          draft,
-          el.fontSize,
-          el.align,
-          el.verticalAlign ?? 'middle',
+          { ...el, text: draft },
           measurerFor(el),
         ).containerHeight
       : null;
@@ -99,16 +97,13 @@ export function TextOverlay({ state, dispatch }: Props) {
   // longest line and only breaks where the typist pressed Enter.
   function layoutFor(value: string) {
     if (!container) return null;
-    return layoutBoundText(
+    return layoutBoundTextFor(
       // Measured against the height the shape had when this edit opened, not its current
       // one. The live-growth effect below mutates that height as you type, so laying out
       // against it would ratchet: the box could grow but never shrink back when you
       // delete a line.
       { ...container, h: baseRef.current?.h ?? container.h },
-      value,
-      text.fontSize,
-      text.align,
-      text.verticalAlign ?? 'middle',
+      { ...text, text: value },
       measurerFor(text),
     );
   }
@@ -173,7 +168,8 @@ export function TextOverlay({ state, dispatch }: Props) {
         transformOrigin: '0 0',
         font: fontString(text),
         lineHeight: TEXT_LINE_HEIGHT,
-        color: cssColor(text.stroke),
+        // The same substitution the committed text uses, so the colour doesn't jump on commit.
+        color: cssColor(labelStrokeFor(text, state.elements) ?? text.stroke),
         caretColor: 'var(--color-amber)',
         // Matches ElementView's textAnchor so the glyphs don't jump when the edit commits.
         textAlign: text.align === 'center' ? 'center' : 'left',

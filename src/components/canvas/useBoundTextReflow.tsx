@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
 import type { Dispatch } from 'react';
 import type { CanvasElement, SceneAction, SceneState } from 'kaori-core';
-import { containerOf, isBoundText, layoutBoundText } from 'kaori-core';
+import { boundTextPatches, containerOf, isBoundText } from 'kaori-core';
 import { measurerFor } from './measureText';
 
 // Keeps every label consistent with the shape it lives in. A container can change size
 // from several directions — a resize drag, an aspect-locked corner, an undo — and in each
-// case the label has to re-wrap at the new inner width and re-center. Rather than hooking
+// case the label has to re-wrap at the new inner width and re-centre. Rather than hooking
 // each of those call sites, this watches the elements and reconciles whatever has drifted.
 //
 // The patches go through UPDATE_ELEMENTS_SILENT: during a resize drag this fires on every
@@ -26,14 +26,8 @@ export function useBoundTextReflow(state: SceneState, dispatch: Dispatch<SceneAc
       const container = containerOf(elements, el.id);
       if (!container) continue;
 
-      const laid = layoutBoundText(
-        container,
-        el.text,
-        el.fontSize,
-        el.align,
-        el.verticalAlign ?? 'middle',
-        measurerFor(el),
-      );
+      const next = boundTextPatches(container, el, measurerFor(el));
+      const laid = next[el.id] as { x: number; y: number; w: number; lines: string[] };
       // Sub-pixel differences are noise from float arithmetic, not real drift — comparing
       // exactly would make this dispatch forever.
       const same =
@@ -43,13 +37,7 @@ export function useBoundTextReflow(state: SceneState, dispatch: Dispatch<SceneAc
         laid.lines.length === el.lines.length;
       if (same) continue;
 
-      patches[el.id] = {
-        x: laid.x,
-        y: laid.y,
-        w: laid.w,
-        h: laid.h,
-        lines: laid.lines,
-      } as Partial<CanvasElement>;
+      Object.assign(patches, next);
     }
 
     if (Object.keys(patches).length > 0) {
