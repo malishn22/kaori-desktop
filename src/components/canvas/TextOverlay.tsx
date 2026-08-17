@@ -69,7 +69,10 @@ export function TextOverlay({ state, dispatch }: Props) {
   useEffect(() => {
     if (!editedContainer || grownHeight === null) return;
     if (grownHeight === editedContainer.h) return;
-    dispatch({ type: 'SET_CONTAINER_HEIGHT', id: editedContainer.id, h: grownHeight });
+    dispatch({
+      type: 'UPDATE_ELEMENTS_SILENT',
+      patches: { [editedContainer.id]: { h: grownHeight } },
+    });
   }, [editedContainer, grownHeight, dispatch]);
 
   // Focus on the next frame, not synchronously. This effect runs inside React's flush of

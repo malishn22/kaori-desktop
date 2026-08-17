@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch } from 'react';
-import type { CanvasElement, CanvasTool, SceneAction, SceneState } from 'kaori-core';
+import type { CanvasTool, SceneAction, SceneState } from 'kaori-core';
 import {
-  boundsOf,
+  anchorOn,
+  bindingDirFor,
+  bindingGap,
+  endpointPositions,
   hitTestTopmost,
   isContainer,
+  rotationFrameOf,
   screenToScene,
   visibleElements,
 } from 'kaori-core';
 import { ElementView } from './ElementView';
+import { SelectionFrame } from './SelectionFrame';
 import { TextOverlay } from './TextOverlay';
+import { useBoundTextReflow } from './useBoundTextReflow';
 
 type Props = {
   state: SceneState;
@@ -62,6 +68,8 @@ export function CanvasSurface({ state, dispatch }: Props) {
   // Grab radius in scene units — a fixed screen-pixel radius divided by zoom, so a
   // hairline stays clickable when zoomed out. Mirrors the reducer's own tolerance.
   const tolerance = 6 / viewport.zoom;
+
+  useBoundTextReflow(state, dispatch);
 
   const toScene = useCallback(
     (clientX: number, clientY: number) => {
@@ -198,7 +206,8 @@ export function CanvasSurface({ state, dispatch }: Props) {
       return;
     }
     if (!state.drag) return;
-    dispatch({ type: 'POINTER_MOVE', point: toScene(e.clientX, e.clientY) });
+    // shift means aspect-lock while resizing and 15° snapping while rotating.
+    dispatch({ type: 'POINTER_MOVE', point: toScene(e.clientX, e.clientY), additive: e.shiftKey });
   }
 
   function handlePointerUp(e: React.PointerEvent<SVGSVGElement>) {
@@ -244,6 +253,23 @@ export function CanvasSurface({ state, dispatch }: Props) {
     (el) => state.selectedIds.includes(el.id) && el.id !== editingId,
   );
   const cursor = panRef.current || spaceHeld ? 'grabbing' : (CURSOR[tool] ?? 'crosshair');
+  const bindingTarget = state.bindingHint
+    ? (state.elements.find((el) => el.id === state.bindingHint) ?? null)
+    : null;
+
+  // Where the end will actually land if released now. Shown because the attachment point
+  // is chosen by *where* you drop — without a preview you'd only find out afterwards.
+  const bindingPreview = (() => {
+    const drag = state.drag;
+    if (!bindingTarget || !isContainer(bindingTarget)) return null;
+    if (drag?.kind !== 'endpoint') return null;
+    const arrow = state.elements.find((el) => el.id === drag.id);
+    if (!arrow || arrow.kind !== 'arrow') return null;
+    const ends = endpointPositions(arrow);
+    const held = ends[drag.index].point;
+    const other = ends[drag.index === 0 ? 1 : 0].point;
+    return anchorOn(bindingTarget, bindingDirFor(bindingTarget, held), other, bindingGap(arrow));
+  })();
 
   // Renders as a bare layer, not its own box: CanvasEditor owns the positioned container
   // so the toolbar overlay and this surface share one coordinate frame.
@@ -251,7 +277,10 @@ export function CanvasSurface({ state, dispatch }: Props) {
     <>
       <svg
         ref={svgRef}
-        className="absolute inset-0 size-full"
+        // select-none stops the browser running a native text selection across the SVG
+        // while you drag — without it, dragging past a <text> element highlights its
+        // glyphs in the OS selection color, which looks like a rendering bug.
+        className="absolute inset-0 size-full select-none"
         style={{ touchAction: 'none', cursor }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -278,10 +307,40 @@ export function CanvasSurface({ state, dispatch }: Props) {
 
         <g transform={`scale(${viewport.zoom}) translate(${-viewport.x} ${-viewport.y})`}>
           {rendered.map((el) => (
-            <ElementView key={el.id} el={el} />
+            <ElementView key={el.id} el={el} frame={rotationFrameOf(el, state.elements)} />
           ))}
+          {/* The shape an in-flight arrow end would attach to. Drawn under the selection
+              chrome so it reads as a property of the target, not of the arrow. */}
+          {bindingTarget && (
+            <rect
+              x={bindingTarget.x - 4 / viewport.zoom}
+              y={bindingTarget.y - 4 / viewport.zoom}
+              width={bindingTarget.w + 8 / viewport.zoom}
+              height={bindingTarget.h + 8 / viewport.zoom}
+              transform={`rotate(${((bindingTarget.angle ?? 0) * 180) / Math.PI} ${bindingTarget.x + bindingTarget.w / 2} ${bindingTarget.y + bindingTarget.h / 2})`}
+              fill="none"
+              stroke="var(--color-amber)"
+              strokeWidth={2 / viewport.zoom}
+              opacity={0.7}
+              pointerEvents="none"
+            />
+          )}
+          {bindingPreview && (
+            <circle
+              cx={bindingPreview.x}
+              cy={bindingPreview.y}
+              r={5 / viewport.zoom}
+              fill="var(--color-amber)"
+              pointerEvents="none"
+            />
+          )}
           {selected.map((el) => (
-            <SelectionBox key={`sel-${el.id}`} el={el} zoom={viewport.zoom} />
+            <SelectionFrame
+              key={`sel-${el.id}`}
+              el={el}
+              zoom={viewport.zoom}
+              interactive={selected.length === 1 && !state.textEdit}
+            />
           ))}
         </g>
       </svg>
@@ -291,22 +350,3 @@ export function CanvasSurface({ state, dispatch }: Props) {
   );
 }
 
-function SelectionBox({ el, zoom }: { el: CanvasElement; zoom: number }) {
-  const b = boundsOf(el);
-  // Padding and stroke are divided by zoom so the marching-ants outline stays a constant
-  // thickness on screen rather than growing with the drawing.
-  const pad = 4 / zoom;
-  return (
-    <rect
-      x={b.x - pad}
-      y={b.y - pad}
-      width={b.w + pad * 2}
-      height={b.h + pad * 2}
-      fill="none"
-      stroke="var(--color-amber)"
-      strokeWidth={1 / zoom}
-      strokeDasharray={`${4 / zoom} ${3 / zoom}`}
-      pointerEvents="none"
-    />
-  );
-}

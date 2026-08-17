@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import type { CanvasElement } from 'kaori-core';
+import type { CanvasElement, RotationFrame } from 'kaori-core';
 import { TEXT_LINE_HEIGHT, arrowHeadFor, dashArrayFor, isStrokeElement, pathDFor } from 'kaori-core';
 import { cssColor } from './colors';
 import { fontString } from './measureText';
@@ -7,7 +7,27 @@ import { fontString } from './measureText';
 // One committed element. Memoized on the element object itself — the reducer never
 // mutates, so reference equality is enough to skip every untouched element when a single
 // shape moves.
-export const ElementView = memo(function ElementView({ el }: { el: CanvasElement }) {
+export const ElementView = memo(function ElementView({
+  el,
+  frame,
+}: {
+  el: CanvasElement;
+  frame?: RotationFrame | null;
+}) {
+  // Rotation is applied as one wrapping transform rather than baked into each shape's
+  // coordinates, so every geometry calculation underneath stays axis-aligned. A bound
+  // label gets its container's frame, which is what makes the pair spin as one object.
+  if (frame) {
+    return (
+      <g transform={`rotate(${(frame.angle * 180) / Math.PI} ${frame.cx} ${frame.cy})`}>
+        <ElementView el={el} />
+      </g>
+    );
+  }
+  return <UnrotatedElement el={el} />;
+});
+
+const UnrotatedElement = function UnrotatedElement({ el }: { el: CanvasElement }) {
   const stroke = cssColor(el.stroke);
   const fill = el.fill === null ? 'none' : cssColor(el.fill);
   // undefined for solid, so the attribute is omitted entirely rather than set to "none".
@@ -111,4 +131,4 @@ export const ElementView = memo(function ElementView({ el }: { el: CanvasElement
       ))}
     </text>
   );
-});
+};

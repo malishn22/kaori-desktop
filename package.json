@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:mac": "./scripts/dev-mac.sh",
+    "bundle:mac": "./scripts/build-mac.sh",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri"
