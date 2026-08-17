@@ -514,7 +514,9 @@ export function CanvasSurface({ state, dispatch, handleRef }: Props) {
               key={`sel-${el.id}`}
               el={el}
               zoom={viewport.zoom}
-              interactive={selected.length === 1 && !state.textEdit}
+              // Outlines only while a band is in flight: the selection is changing every
+              // frame, and handles you can't grab mid-drag would just be noise.
+              interactive={selected.length === 1 && !state.textEdit && !marquee}
             />
           ))}
         </g>
