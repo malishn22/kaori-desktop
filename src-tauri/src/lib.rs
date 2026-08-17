@@ -111,6 +111,19 @@ const CREATE_CANVASES_TABLE: &str = "
     );
 ";
 
+// Binary assets referenced by scenes — image bytes today. Deliberately its own table
+// rather than a column on `canvases`: a scene row is rewritten on every debounced save,
+// and carrying megabytes of image through each of those writes would be pure waste.
+// `id` is a content hash, so the same picture used twice is stored once.
+const CREATE_CANVAS_FILES_TABLE: &str = "
+    CREATE TABLE IF NOT EXISTS canvas_files (
+        id TEXT PRIMARY KEY,
+        mime_type TEXT NOT NULL,
+        data BLOB NOT NULL,
+        created_at TEXT NOT NULL
+    );
+";
+
 mod dictation;
 mod export;
 mod notifications;
@@ -148,6 +161,12 @@ pub fn run() {
             version: 5,
             description: "create_canvases_table",
             sql: CREATE_CANVASES_TABLE,
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 6,
+            description: "create_canvas_files_table",
+            sql: CREATE_CANVAS_FILES_TABLE,
             kind: MigrationKind::Up,
         },
     ];

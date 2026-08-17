@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Canvas } from 'kaori-core';
 import { CanvasSurface } from './CanvasSurface';
+import type { CanvasSurfaceHandle } from './CanvasSurface';
 import { CanvasToolbar } from './CanvasToolbar';
 import { DetailMenu } from '../DetailMenu';
 import { ChevronIcon } from '../../assets/icons';
@@ -32,6 +33,9 @@ export function CanvasEditor({
   const containerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [title, setTitle] = useState(canvas.title);
+  // The toolbar's image button lives outside the surface but the file input lives inside
+  // it, so the surface hands back the one action the toolbar needs to trigger.
+  const surfaceRef = useRef<CanvasSurfaceHandle | null>(null);
 
   useEffect(() => setTitle(canvas.title), [canvas.id, canvas.title]);
 
@@ -102,8 +106,13 @@ export function CanvasEditor({
       >
         {loaded && (
           <>
-            <CanvasSurface state={state} dispatch={dispatch} />
-            <CanvasToolbar state={state} dispatch={dispatch} size={size} />
+            <CanvasSurface state={state} dispatch={dispatch} handleRef={surfaceRef} />
+            <CanvasToolbar
+              state={state}
+              dispatch={dispatch}
+              size={size}
+              onPickImage={() => surfaceRef.current?.pickImage()}
+            />
           </>
         )}
       </div>

@@ -43,7 +43,9 @@ type Props = {
 
 type StyleKey = keyof ElementStyle;
 
-const ELEMENT_TOOLS: ElementKind[] = ['rect', 'ellipse', 'line', 'arrow', 'draw', 'text'];
+// Every element kind that is also a tool. `image` is deliberately absent: it's inserted
+// by an action, never armed as a mode.
+const ELEMENT_TOOLS = ['rect', 'ellipse', 'line', 'arrow', 'draw', 'text'] as const;
 
 // Fields that belong to a text element rather than the shape around it. When a labelled
 // shape is selected the panel shows both sets, and these are the ones routed to the
@@ -59,8 +61,8 @@ const LAYER_OPS: { mode: ReorderMode; label: string; Icon: typeof BringForwardIc
   { mode: 'back', label: 'send to back (⌘[)', Icon: SendToBackIcon },
 ];
 
-function isElementTool(tool: SceneState['tool']): tool is ElementKind {
-  return (ELEMENT_TOOLS as string[]).includes(tool);
+function isElementTool(tool: SceneState['tool']): tool is (typeof ELEMENT_TOOLS)[number] {
+  return (ELEMENT_TOOLS as readonly string[]).includes(tool);
 }
 
 // Would this op actually move anything? Answered by running the real reorder and

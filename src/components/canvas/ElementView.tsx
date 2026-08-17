@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import type { CanvasElement, RotationFrame } from 'kaori-core';
+import type { CanvasElement, FrameElement, ImageElement, RotationFrame } from 'kaori-core';
 import { TEXT_LINE_HEIGHT, arrowHeadFor, dashArrayFor, isStrokeElement, pathDFor } from 'kaori-core';
 import { cssColor } from './colors';
 import { fontString } from './measureText';
@@ -10,9 +10,11 @@ import { fontString } from './measureText';
 export const ElementView = memo(function ElementView({
   el,
   frame,
+  imageUrl,
 }: {
   el: CanvasElement;
   frame?: RotationFrame | null;
+  imageUrl?: string;
 }) {
   // Rotation is applied as one wrapping transform rather than baked into each shape's
   // coordinates, so every geometry calculation underneath stays axis-aligned. A bound
@@ -20,14 +22,80 @@ export const ElementView = memo(function ElementView({
   if (frame) {
     return (
       <g transform={`rotate(${(frame.angle * 180) / Math.PI} ${frame.cx} ${frame.cy})`}>
-        <ElementView el={el} />
+        <ElementView el={el} imageUrl={imageUrl} />
       </g>
     );
   }
-  return <UnrotatedElement el={el} />;
+  return <UnrotatedElement el={el} imageUrl={imageUrl} />;
 });
 
-const UnrotatedElement = function UnrotatedElement({ el }: { el: CanvasElement }) {
+const UnrotatedElement = function UnrotatedElement({
+  el,
+  imageUrl,
+}: {
+  el: CanvasElement;
+  imageUrl?: string;
+}) {
+  if (el.kind === 'image') {
+    // No url yet means the bytes are still coming back from SQLite. A faint placeholder
+    // holds the space rather than the element popping in — and it's also what a genuinely
+    // missing file looks like, which beats an invisible hole you can still select.
+    if (!imageUrl) {
+      return (
+        <rect
+          x={el.x}
+          y={el.y}
+          width={el.w}
+          height={el.h}
+          fill="var(--color-paper2)"
+          stroke="var(--color-line2)"
+          strokeWidth={1}
+          opacity={el.opacity}
+        />
+      );
+    }
+    return (
+      <image
+        href={imageUrl}
+        x={el.x}
+        y={el.y}
+        width={el.w}
+        height={el.h}
+        opacity={el.opacity}
+        // The element's own box is authoritative — it was created from the natural aspect
+        // ratio and resizes aspect-locked, so letting SVG re-fit would fight that.
+        preserveAspectRatio="none"
+      />
+    );
+  }
+  if (el.kind === 'frame') {
+    // Chrome, not artwork: a fixed muted border and a name above the top-left corner, so
+    // the region reads as a boundary rather than competing with the work inside it.
+    return (
+      <g opacity={el.opacity}>
+        <rect
+          x={el.x}
+          y={el.y}
+          width={el.w}
+          height={el.h}
+          rx={2}
+          fill="none"
+          stroke="var(--color-line2)"
+          strokeWidth={1.5}
+        />
+      </g>
+    );
+  }
+  return <ShapeElement el={el} />;
+};
+
+// Images are handled above and excluded here, which is what lets the text branch at the
+// bottom narrow cleanly to TextElement.
+const ShapeElement = function ShapeElement({
+  el,
+}: {
+  el: Exclude<CanvasElement, ImageElement | FrameElement>;
+}) {
   const stroke = cssColor(el.stroke);
   const fill = el.fill === null ? 'none' : cssColor(el.fill);
   // undefined for solid, so the attribute is omitted entirely rather than set to "none".

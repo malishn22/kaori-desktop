@@ -5,7 +5,10 @@ import {
   ArrowIcon,
   CursorIcon,
   EllipseIcon,
+  EraserIcon,
+  FrameIcon,
   HandIcon,
+  ImageIcon,
   LineIcon,
   RedoIcon,
   ScribbleIcon,
@@ -27,19 +30,22 @@ const TOOLS: { tool: CanvasTool; label: string; key: string; Icon: IconType }[] 
   { tool: 'arrow', label: 'arrow', key: 'A', Icon: ArrowIcon },
   { tool: 'draw', label: 'draw', key: 'D', Icon: ScribbleIcon },
   { tool: 'text', label: 'text', key: 'T', Icon: TextIcon },
+  { tool: 'eraser', label: 'eraser', key: 'E', Icon: EraserIcon },
+  { tool: 'frame', label: 'frame', key: 'F', Icon: FrameIcon },
 ];
 
 type Props = {
   state: SceneState;
   dispatch: Dispatch<SceneAction>;
   size: { w: number; h: number };
+  onPickImage: () => void;
 };
 
 // Floating panels over the surface rather than a bottom bar like the note/task editors:
 // the drawing area is the content here, and a fixed bar would either shrink the canvas
 // or put the tools a long pointer trip from the work. Everything wears OptionPanel;
 // which style controls appear is StylePanel's business, not this component's.
-export function CanvasToolbar({ state, dispatch, size }: Props) {
+export function CanvasToolbar({ state, dispatch, size, onPickImage }: Props) {
   const { viewport } = state;
 
   function zoomBy(factor: number) {
@@ -76,6 +82,24 @@ export function CanvasToolbar({ state, dispatch, size }: Props) {
               </span>
             </button>
           ))}
+
+          {/* An action, not a tool: there's nothing to arm, since choosing a file *is*
+              the gesture. It never shows a pressed state, and it sits last so the digit
+              shortcuts still line up with the tools. */}
+          <button
+            onClick={onPickImage}
+            title="insert image (I)"
+            aria-label="insert image"
+            className="relative flex size-9 items-center justify-center rounded-lg text-ink3 transition-colors hover:bg-paper2 hover:text-ink"
+          >
+            <ImageIcon size={18} />
+            <span
+              aria-hidden
+              className="pointer-events-none absolute bottom-0.5 right-1 text-[9px] leading-none text-ink4"
+            >
+              I
+            </span>
+          </button>
         </OptionPanel>
       </div>
 
