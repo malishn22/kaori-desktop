@@ -11,10 +11,10 @@ This template should help get you started developing with Tauri, React and Types
 kaori-desktop shares its reference docs and roadmap with kaori-app — see
 [../kaori-app/docs/](../kaori-app/docs/). Most relevant here:
 
-- [canvas.md](../kaori-app/docs/canvas.md) — the drawing canvas, which is
-  desktop-only today.
-- [roadmap.md](../kaori-app/docs/roadmap.md) — planned work: cloud sync, and
-  bringing the canvas to mobile.
+- [canvas.md](../kaori-app/docs/canvas.md) — the drawing canvas, now on both
+  platforms. Desktop still has images, export, thumbnails and duplicate to
+  itself; mobile lacks images only.
+- [roadmap.md](../kaori-app/docs/roadmap.md) — planned work: cloud sync.
 
 ## Scripts
 
