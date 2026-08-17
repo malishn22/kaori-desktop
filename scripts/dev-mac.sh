@@ -78,8 +78,10 @@ fi
 # ── Build core once, then keep watching it ────────────────────────────────────
 # The one-shot build has to finish before Vite starts, or the very first import of
 # kaori-core resolves against a missing (or half-written) dist/.
-info "Building kaori-core"
-npm --prefix "$CORE" run build
+# `test` builds first, so this covers the build too. It takes about a second and means a
+# broken scene model surfaces here rather than as odd behaviour in the app.
+info "Building and testing kaori-core"
+npm --prefix "$CORE" test
 
 info "Watching kaori-core for changes"
 npm --prefix "$CORE" run dev &
