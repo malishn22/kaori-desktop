@@ -1,8 +1,9 @@
 // Page plumbing shared by every log page: running journal changes, the per-bullet actions,
-// which bullet is selected, and the keyboard shortcuts over the selection.
+// which bullet is selected (keyboard) or has its menu open, and the keyboard shortcuts.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type Entry } from './api';
-import type { Actions } from './components/ActionBar';
+import type { Actions } from './components/BulletMenu';
+import type { Anchor } from './components/Menu';
 import { today } from './dates';
 import { syncPhoneReminders } from './phoneReminders';
 
@@ -41,35 +42,43 @@ export type Run = ReturnType<typeof useRunner>['run'];
 export type Selection = {
   selected: string | null;
   editing: string | null;
+  menu: { id: string; at: Anchor } | null;
   select: (id: string | null) => void;
   edit: (id: string | null) => void;
+  openMenu: (id: string, at: Anchor) => void;
+  closeMenu: () => void;
   clear: () => void;
 };
 
-/** Which bullet is selected (showing its actions) and which is being edited. */
+/** Which bullet is selected (for the keyboard), being edited, or showing its menu. */
 export function useSelection(): Selection {
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [menu, setMenu] = useState<Selection['menu']>(null);
   const clear = useCallback(() => {
     setSelected(null);
     setEditing(null);
+    setMenu(null);
   }, []);
   return useMemo(
     () => ({
       selected,
       editing,
-      select: (id) => {
-        setSelected(id);
-        setEditing(null);
-      },
+      menu,
+      select: setSelected,
       edit: setEditing,
+      openMenu: (id, at) => {
+        setSelected(id);
+        setMenu({ id, at });
+      },
+      closeMenu: () => setMenu(null),
       clear,
     }),
-    [selected, editing, clear],
+    [selected, editing, menu, clear],
   );
 }
 
-/** What each action in a bullet's action bar does. */
+/** What each action in a bullet's menu does. */
 export function useActions(run: Run, clear: () => void) {
   return useCallback(
     (e: Entry): Actions => ({
@@ -89,33 +98,36 @@ export function useActions(run: Run, clear: () => void) {
 }
 
 /** Desktop shortcuts on the selected bullet; `visible` is every bullet in screen order. */
-export function useShortcuts(
-  visible: Entry[],
-  sel: Selection,
-  actionsFor: (e: Entry) => Actions,
-) {
+export function useShortcuts(visible: Entry[], sel: Selection, actionsFor: (e: Entry) => Actions) {
   useEffect(() => {
     function onKey(ev: KeyboardEvent) {
       const target = ev.target as HTMLElement;
-      if (target.closest('input, textarea') || !sel.selected) return;
+      if (target.closest('input, textarea, [role="menu"]') || !sel.selected || sel.menu) return;
       const entry = visible.find((x) => x.id === sel.selected);
       if (!entry) return;
       const a = actionsFor(entry);
       const i = visible.indexOf(entry);
+      const focus = (id: string) =>
+        document.querySelector<HTMLElement>(`[data-entry="${id}"]`)?.focus();
       let handled = true;
       if (ev.key === 'Tab') {
         if (ev.shiftKey) a.outdent();
         else a.indent();
       } else if (ev.altKey && ev.key === 'ArrowUp') a.move(true);
       else if (ev.altKey && ev.key === 'ArrowDown') a.move(false);
-      else if (ev.key === 'ArrowUp') sel.select(visible[Math.max(0, i - 1)].id);
-      else if (ev.key === 'ArrowDown') sel.select(visible[Math.min(visible.length - 1, i + 1)].id);
+      else if (ev.key === 'ArrowUp') focus(visible[Math.max(0, i - 1)].id);
+      else if (ev.key === 'ArrowDown') focus(visible[Math.min(visible.length - 1, i + 1)].id);
       else if (ev.key === 'Enter') sel.edit(entry.id);
-      else if (ev.key === 'x' && entry.kind === 'task' && ['open', 'done'].includes(entry.state))
+      else if (ev.key === '.' || ev.key === 'ContextMenu') {
+        const r = document.querySelector(`[data-entry="${entry.id}"]`)?.getBoundingClientRect();
+        sel.openMenu(entry.id, { x: (r?.left ?? 0) + 24, y: r?.bottom ?? 0 });
+      } else if (ev.key === 'x' && entry.kind === 'task' && ['open', 'done'].includes(entry.state))
         a.setState(entry.state === 'done' ? 'open' : 'done');
       else if (ev.key === 'Delete') a.remove();
-      else if (ev.key === 'Escape') sel.clear();
-      else handled = false;
+      else if (ev.key === 'Escape') {
+        sel.clear();
+        (document.activeElement as HTMLElement | null)?.blur();
+      } else handled = false;
       if (handled) ev.preventDefault();
     }
     window.addEventListener('keydown', onKey);

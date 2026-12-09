@@ -44,41 +44,39 @@ export function daysOfMonth(key: string): string[] {
   return out;
 }
 
-const lower = (s: string) => s.toLowerCase();
-
+/** "Tuesday, 9 December" */
 export function longLabel(key: string): string {
-  return lower(
-    fromKey(key).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }),
-  );
+  return fromKey(key).toLocaleDateString(undefined, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
 }
 
+/** "9 Dec" */
 export function shortLabel(key: string): string {
-  return lower(fromKey(key).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }));
+  return fromKey(key).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 
+/** "December 2026", or "December" without the year. */
 export function monthLabel(key: string, withYear = true): string {
-  return lower(
-    fromKey(key).toLocaleDateString(undefined, {
-      month: 'long',
-      ...(withYear ? { year: 'numeric' } : {}),
-    }),
-  );
+  return fromKey(key).toLocaleDateString(undefined, {
+    month: 'long',
+    ...(withYear ? { year: 'numeric' } : {}),
+  });
 }
 
 /** Day number and one-letter weekday, the way a hand-drawn monthly calendar lists days. */
 export function calendarDay(key: string): { num: number; weekday: string } {
   const d = fromKey(key);
-  return {
-    num: d.getDate(),
-    weekday: lower(d.toLocaleDateString(undefined, { weekday: 'narrow' })),
-  };
+  return { num: d.getDate(), weekday: d.toLocaleDateString(undefined, { weekday: 'narrow' }) };
 }
 
-/** 'today', 'yesterday', 'tomorrow', or null. */
+/** 'Today', 'Yesterday', 'Tomorrow', or null. */
 export function relativeLabel(key: string): string | null {
   const t = today();
-  if (key === t) return 'today';
-  if (key === addDays(t, -1)) return 'yesterday';
-  if (key === addDays(t, 1)) return 'tomorrow';
+  if (key === t) return 'Today';
+  if (key === addDays(t, -1)) return 'Yesterday';
+  if (key === addDays(t, 1)) return 'Tomorrow';
   return null;
 }

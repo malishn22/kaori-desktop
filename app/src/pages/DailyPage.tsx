@@ -2,12 +2,12 @@ import { useCallback, useMemo, useState } from 'react';
 import { api, type Entry } from '../api';
 import { addDays, longLabel, relativeLabel, shortLabel, today } from '../dates';
 import { useLogPage } from '../journal';
+import { useComposer } from '../composer';
 import { EntryList } from '../components/EntryList';
-import { RapidLog } from '../components/RapidLog';
-import { BackTo, Carried, Empty, ErrorLine, PageHeader } from '../components/Chrome';
+import { Earlier, Empty, ErrorLine, PageHeader } from '../components/Chrome';
 
 // The daily log: one day's bullets, and — on today — the open tasks left behind on earlier
-// days, ready to be carried forward or let go.
+// days, folded into one line until opened.
 export function DailyPage({ date, setDate }: { date: string; setDate: (d: string) => void }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [carried, setCarried] = useState<Entry[]>([]);
@@ -26,36 +26,39 @@ export function DailyPage({ date, setDate }: { date: string; setDate: (d: string
   const { run, error, setError, sel, actionsFor } = useLogPage(reload, visible);
   const list = { sel, run, actionsFor };
 
+  useComposer(
+    useMemo(
+      () => ({
+        placeholder: isToday ? 'Log to today' : `Log to ${shortLabel(date)}`,
+        submit: (text: string) => run(() => api.log({ scope: 'day', date }, text)),
+      }),
+      [date, isToday, run],
+    ),
+  );
+
   return (
     <div className="flex h-full flex-col" onClick={sel.clear}>
       <PageHeader
         title={longLabel(date)}
         subtitle={relativeLabel(date)}
+        subtitleAccent={isToday}
+        onTitle={isToday ? undefined : () => setDate(today())}
         onPrev={() => setDate(addDays(date, -1))}
         onNext={() => setDate(addDays(date, 1))}
       />
-      {!isToday && <BackTo label="back to today" onClick={() => setDate(today())} />}
-
-      <main className="flex-1 overflow-y-auto px-3 py-3">
+      <main className="flex-1 overflow-y-auto px-3 py-2">
         {isToday && carried.length > 0 && (
-          <Carried title={`from earlier · ${carried.length} open`}>
+          <Earlier count={carried.length} label="from earlier">
             <EntryList entries={carried} flat meta={(e) => shortLabel(e.logDate)} {...list} />
-          </Carried>
+          </Earlier>
         )}
         {entries.length === 0 ? (
-          <Empty>{isToday ? 'a blank page. log the first thing.' : 'nothing logged this day.'}</Empty>
+          <Empty>{isToday ? 'Nothing logged yet today.' : 'Nothing logged this day.'}</Empty>
         ) : (
           <EntryList entries={entries} {...list} />
         )}
       </main>
-
       <ErrorLine error={error} onClose={() => setError(null)} />
-      <div onClick={(e) => e.stopPropagation()}>
-        <RapidLog
-          placeholder={isToday ? undefined : shortLabel(date)}
-          onLog={(text) => run(() => api.log({ scope: 'day', date }, text))}
-        />
-      </div>
     </div>
   );
 }

@@ -1,24 +1,18 @@
 //! App settings: a small key → JSON value table, read as one typed [`Settings`] with defaults
-//! for anything never set.
+//! for anything never set. Keys this version doesn't know (e.g. the theme keys of earlier
+//! builds) are ignored.
 
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 
 use crate::db::{Journal, now};
-use crate::error::{Error, Result};
-
-pub const TONES: &[&str] = &["warm-ink", "pure-black", "cool", "forest"];
-pub const ACCENTS: &[&str] = &["amber", "cream", "coral", "sage", "mono"];
+use crate::error::Result;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     /// What to call the user; empty until set (or imported from the old app).
     pub name: String,
-    /// Background tone, one of [`TONES`].
-    pub tone: String,
-    /// Accent colour, one of [`ACCENTS`].
-    pub accent: String,
     /// Whether bullet reminders notify.
     pub reminders: bool,
 }
@@ -27,8 +21,6 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             name: String::new(),
-            tone: "warm-ink".into(),
-            accent: "amber".into(),
             reminders: true,
         }
     }
@@ -39,8 +31,6 @@ impl Default for Settings {
 #[serde(rename_all = "camelCase")]
 pub struct SettingsPatch {
     pub name: Option<String>,
-    pub tone: Option<String>,
-    pub accent: Option<String>,
     pub reminders: Option<bool>,
 }
 
@@ -59,25 +49,9 @@ impl Journal {
     }
 
     pub fn update_settings(&mut self, patch: SettingsPatch) -> Result<Settings> {
-        if let Some(tone) = &patch.tone
-            && !TONES.contains(&tone.as_str())
-        {
-            return Err(Error::Invalid(format!("unknown tone {tone}")));
-        }
-        if let Some(accent) = &patch.accent
-            && !ACCENTS.contains(&accent.as_str())
-        {
-            return Err(Error::Invalid(format!("unknown accent {accent}")));
-        }
         let mut values: Vec<(&str, serde_json::Value)> = Vec::new();
         if let Some(v) = patch.name {
             values.push(("name", v.trim().into()));
-        }
-        if let Some(v) = patch.tone {
-            values.push(("tone", v.into()));
-        }
-        if let Some(v) = patch.accent {
-            values.push(("accent", v.into()));
         }
         if let Some(v) = patch.reminders {
             values.push(("reminders", v.into()));
@@ -108,15 +82,11 @@ mod tests {
         assert_eq!(j.settings().unwrap(), Settings::default());
         let s = j
             .update_settings(SettingsPatch {
-                tone: Some("forest".into()),
-                name: Some("  Mali ".into()),
+                name: Some("  Sam ".into()),
                 ..Default::default()
             })
             .unwrap();
-        assert_eq!(
-            (s.tone.as_str(), s.name.as_str(), s.accent.as_str()),
-            ("forest", "Mali", "amber")
-        );
+        assert_eq!(s.name, "Sam");
         let s = j
             .update_settings(SettingsPatch {
                 reminders: Some(false),
@@ -124,13 +94,18 @@ mod tests {
             })
             .unwrap();
         assert!(!s.reminders);
-        assert_eq!(s.tone, "forest", "untouched fields keep their value");
-        assert!(
-            j.update_settings(SettingsPatch {
-                accent: Some("neon".into()),
-                ..Default::default()
-            })
-            .is_err()
-        );
+        assert_eq!(s.name, "Sam", "untouched fields keep their value");
+    }
+
+    #[test]
+    fn keys_from_older_builds_are_ignored() {
+        let j = journal();
+        j.conn
+            .execute(
+                "INSERT INTO settings (key, value, updated_at) VALUES ('tone', '\"forest\"', 'x')",
+                [],
+            )
+            .unwrap();
+        assert_eq!(j.settings().unwrap(), Settings::default());
     }
 }

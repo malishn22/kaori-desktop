@@ -2,7 +2,7 @@ import { api, type Entry } from '../api';
 import type { Run, Selection } from '../journal';
 import { useCollections } from '../collections';
 import { shortLabel } from '../dates';
-import { ActionBar, type Actions } from './ActionBar';
+import { BulletMenu, type Actions } from './BulletMenu';
 import { EntryRow } from './EntryRow';
 
 type Props = {
@@ -29,14 +29,15 @@ export function EntryList({ entries, sel, run, actionsFor, meta, flat }: Props) 
   // A dated bullet that belongs to a collection shows the collection's name.
   const label = (e: Entry) =>
     e.scope !== 'collection' && e.collectionId ? byId.get(e.collectionId)?.name : undefined;
+  const menuEntry = sel.menu && entries.find((e) => e.id === sel.menu!.id);
+
   return (
-    <ul>
-      {entries.map((e) => {
-        const entry = flat ? { ...e, depth: 0 } : e;
-        return (
+    <>
+      <ul>
+        {entries.map((e) => (
           <EntryRow
             key={e.id}
-            entry={entry}
+            entry={flat ? { ...e, depth: 0 } : e}
             meta={[meta?.(e), label(e), reminder(e)].filter(Boolean).join(' · ') || undefined}
             selected={sel.selected === e.id}
             editing={sel.editing === e.id}
@@ -45,12 +46,19 @@ export function EntryList({ entries, sel, run, actionsFor, meta, flat }: Props) 
             onStopEdit={() => sel.edit(null)}
             onToggle={() => void run(() => api.setState(e.id, e.state === 'done' ? 'open' : 'done'))}
             onEdit={(text) => void run(() => api.editText(e.id, text))}
-            actions={
-              <ActionBar entry={e} actions={actionsFor(e)} onEdit={() => sel.edit(e.id)} />
-            }
+            onMenu={(at) => sel.openMenu(e.id, at)}
           />
-        );
-      })}
-    </ul>
+        ))}
+      </ul>
+      {menuEntry && (
+        <BulletMenu
+          entry={menuEntry}
+          at={sel.menu!.at}
+          actions={actionsFor(menuEntry)}
+          onEdit={() => sel.edit(menuEntry.id)}
+          onClose={sel.closeMenu}
+        />
+      )}
+    </>
   );
 }

@@ -50,10 +50,7 @@ export type Entry = {
   remindAt: string | null;
 };
 
-export type Tone = 'warm-ink' | 'pure-black' | 'cool' | 'forest';
-export type Accent = 'amber' | 'cream' | 'coral' | 'sage' | 'mono';
-
-export type Settings = { name: string; tone: Tone; accent: Accent; reminders: boolean };
+export type Settings = { name: string; reminders: boolean };
 
 export type ImportReport = {
   collections: number;

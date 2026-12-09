@@ -1,8 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource/geist/400.css';
-import '@fontsource/geist/500.css';
-import '@fontsource/kalam/700.css';
+import '@fontsource-variable/dm-sans';
 import './index.css';
 import { App } from './App';
 

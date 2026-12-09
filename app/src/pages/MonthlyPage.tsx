@@ -2,20 +2,13 @@ import { useCallback, useMemo, useState } from 'react';
 import { api, type Entry } from '../api';
 import { addMonths, calendarDay, daysOfMonth, monthLabel, monthStart, today } from '../dates';
 import { useLogPage } from '../journal';
+import { useComposer } from '../composer';
 import { EntryList } from '../components/EntryList';
-import { RapidLog } from '../components/RapidLog';
-import {
-  BackTo,
-  Carried,
-  Empty,
-  ErrorLine,
-  PageHeader,
-  SectionTitle,
-} from '../components/Chrome';
+import { Earlier, Empty, ErrorLine, PageHeader, SectionTitle } from '../components/Chrome';
 
-// The monthly log, as in a paper Bullet Journal: a calendar of the month's days with the
-// events logged on each, and the month's task list. On the current month, open tasks left on
-// earlier months' lists wait at the top for the monthly migration.
+// The monthly log: a calendar of the month's days with the events logged on each, and the
+// month's task list. On the current month, open tasks from earlier months' lists are folded
+// into one line for the monthly migration.
 export function MonthlyPage({
   month,
   setMonth,
@@ -46,6 +39,16 @@ export function MonthlyPage({
   const { run, error, setError, sel, actionsFor } = useLogPage(reload, visible);
   const list = { sel, run, actionsFor };
 
+  useComposer(
+    useMemo(
+      () => ({
+        placeholder: `Add to ${monthLabel(month, false)}'s tasks`,
+        submit: (text: string) => run(() => api.log({ scope: 'month', date: month }, text)),
+      }),
+      [month, run],
+    ),
+  );
+
   const eventsByDay = useMemo(() => {
     const map = new Map<string, Entry[]>();
     for (const e of events) map.set(e.logDate, [...(map.get(e.logDate) ?? []), e]);
@@ -56,17 +59,15 @@ export function MonthlyPage({
     <div className="flex h-full flex-col" onClick={sel.clear}>
       <PageHeader
         title={monthLabel(month)}
-        subtitle={isCurrent ? 'this month' : null}
+        onTitle={isCurrent ? undefined : () => setMonth(monthStart(t))}
         onPrev={() => setMonth(addMonths(month, -1))}
         onNext={() => setMonth(addMonths(month, 1))}
       />
-      {!isCurrent && <BackTo label="back to this month" onClick={() => setMonth(monthStart(t))} />}
-
-      <main className="flex-1 overflow-y-auto px-3 py-3">
-        <div className="grid gap-x-6 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <main className="flex-1 overflow-y-auto px-3 pb-4">
+        <div className="grid gap-x-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <section>
-            <SectionTitle>calendar</SectionTitle>
-            <ol className="mb-6">
+            <SectionTitle>Calendar</SectionTitle>
+            <ol>
               {daysOfMonth(month).map((day) => {
                 const { num, weekday } = calendarDay(day);
                 const dayEvents = eventsByDay.get(day) ?? [];
@@ -78,12 +79,10 @@ export function MonthlyPage({
                         e.stopPropagation();
                         openDay(day);
                       }}
-                      className={`flex w-full items-baseline gap-2 rounded-md px-2 py-0.5 text-left text-sm hover:bg-bg2 ${
-                        day === t ? 'bg-paper' : ''
-                      }`}
+                      className="flex w-full items-baseline gap-2 rounded-md px-1 py-[3px] text-left text-[13px] hover:bg-field/60"
                     >
                       <span
-                        className={`w-5 shrink-0 text-right tabular-nums ${day === t ? 'text-amber' : 'text-ink3'}`}
+                        className={`w-5 shrink-0 text-right tabular-nums ${day === t ? 'text-accent' : 'text-ink3'}`}
                       >
                         {num}
                       </span>
@@ -99,33 +98,21 @@ export function MonthlyPage({
           </section>
 
           <section>
-            <SectionTitle>tasks</SectionTitle>
+            <SectionTitle>Tasks</SectionTitle>
             {isCurrent && carried.length > 0 && (
-              <Carried title={`from earlier months · ${carried.length} open`}>
-                <EntryList
-                  entries={carried}
-                  flat
-                  meta={(e) => monthLabel(e.logDate, false)}
-                  {...list}
-                />
-              </Carried>
+              <Earlier count={carried.length} label="from earlier months">
+                <EntryList entries={carried} flat meta={(e) => monthLabel(e.logDate, false)} {...list} />
+              </Earlier>
             )}
             {tasks.length === 0 ? (
-              <Empty>nothing on this month&apos;s list yet.</Empty>
+              <Empty>No tasks for this month yet.</Empty>
             ) : (
               <EntryList entries={tasks} {...list} />
             )}
           </section>
         </div>
       </main>
-
       <ErrorLine error={error} onClose={() => setError(null)} />
-      <div onClick={(e) => e.stopPropagation()}>
-        <RapidLog
-          placeholder={`${monthLabel(month, false)}'s list`}
-          onLog={(text) => run(() => api.log({ scope: 'month', date: month }, text))}
-        />
-      </div>
     </div>
   );
 }

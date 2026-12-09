@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
-import { api, type CollectionKind } from '../api';
+import { useEffect, useMemo, useState } from 'react';
+import { api, type CollectionKind, type CollectionSummary } from '../api';
 import { useCollections } from '../collections';
-import { Empty, ErrorLine, PageHeader } from '../components/Chrome';
+import { useComposer } from '../composer';
+import { Empty, ErrorLine, HeaderButton, PageHeader } from '../components/Chrome';
+import { Menu, MenuItem, type Anchor } from '../components/Menu';
 
-// The index: every collection — projects, lists, habit trackers — in the order the user
-// keeps them, with what's open on each. New collections are made here.
+// The index: every collection in the order the user keeps them. New ones come from the +.
 export function IndexPage({
   open,
   openSettings,
@@ -13,9 +14,8 @@ export function IndexPage({
   openSettings: () => void;
 }) {
   const { collections, refresh } = useCollections();
-  const [name, setName] = useState('');
-  const [kind, setKind] = useState<CollectionKind>('list');
   const [error, setError] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ c: CollectionSummary; i: number; at: Anchor } | null>(null);
 
   useEffect(() => {
     refresh().catch((e) => setError(String(e)));
@@ -33,117 +33,85 @@ export function IndexPage({
     }
   }
 
-  async function create() {
-    if (!name.trim()) return;
-    let created: string | null = null;
-    const ok = await attempt(async () => {
-      created = (await api.createCollection(name, kind)).id;
-    });
-    if (ok) {
-      setName('');
-      if (created) open(created);
-    }
-  }
+  useComposer(
+    useMemo(
+      () => ({
+        placeholder: 'Name the new collection',
+        chips: [
+          { id: 'list', label: 'List' },
+          { id: 'habits', label: 'Habit tracker' },
+        ],
+        submit: async (name: string, kind: string) => {
+          let id: string | null = null;
+          const ok = await attempt(async () => {
+            id = (await api.createCollection(name, kind as CollectionKind)).id;
+          });
+          if (ok && id) open(id);
+          return ok;
+        },
+      }),
+      // attempt only uses stable setters and refresh, so open is the one dependency.
+      [open],
+    ),
+  );
+
+  const count = (c: CollectionSummary) =>
+    c.kind === 'habits'
+      ? `${c.entries} habit${c.entries === 1 ? '' : 's'}`
+      : c.openTasks > 0
+        ? `${c.openTasks} open`
+        : String(c.entries);
 
   return (
     <div className="flex h-full flex-col">
       <PageHeader
-        title="index"
-        subtitle="collections"
-        action={
-          <button
-            type="button"
-            aria-label="settings"
-            onClick={openSettings}
-            className="flex size-9 items-center justify-center rounded-full text-lg text-ink3 hover:bg-paper hover:text-ink"
-          >
+        title="Index"
+        right={
+          <HeaderButton label="settings" onClick={openSettings}>
             ⚙
-          </button>
+          </HeaderButton>
         }
       />
-
-      <main className="flex-1 overflow-y-auto px-3 py-3">
+      <main className="flex-1 overflow-y-auto px-3 py-2">
         {collections.length === 0 ? (
-          <Empty>no collections yet — start one below for a project, a list, or your habits.</Empty>
+          <Empty>No collections yet. Use + to start one for a project, a list, or your habits.</Empty>
         ) : (
-          <ul className="divide-y divide-line rounded-xl border border-line">
+          <ul>
             {collections.map((c, i) => (
-              <li key={c.id} className="flex items-center gap-2 px-3 py-2.5">
+              <li key={c.id}>
                 <button
                   type="button"
                   onClick={() => open(c.id)}
-                  className="flex min-w-0 flex-1 items-baseline gap-3 text-left"
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setMenu({ c, i, at: { x: e.clientX, y: e.clientY } });
+                  }}
+                  className="no-callout flex w-full items-baseline justify-between gap-3 rounded-md px-1 py-2 text-left hover:bg-field/60"
                 >
-                  <span className="w-5 shrink-0 text-center text-amber">
-                    {c.kind === 'habits' ? '▦' : '¶'}
-                  </span>
-                  <span className="truncate text-[15px] text-ink">{c.name}</span>
-                  <span className="shrink-0 text-xs text-ink4">
-                    {c.kind === 'habits'
-                      ? `${c.entries} habit${c.entries === 1 ? '' : 's'}`
-                      : c.openTasks > 0
-                        ? `${c.openTasks} open`
-                        : `${c.entries} item${c.entries === 1 ? '' : 's'}`}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  aria-label="move up"
-                  disabled={i === 0}
-                  onClick={() => void attempt(() => api.moveCollection(c.id, true))}
-                  className="rounded px-1.5 text-ink4 hover:text-ink disabled:opacity-30"
-                >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  aria-label="move down"
-                  disabled={i === collections.length - 1}
-                  onClick={() => void attempt(() => api.moveCollection(c.id, false))}
-                  className="rounded px-1.5 text-ink4 hover:text-ink disabled:opacity-30"
-                >
-                  ↓
+                  <span className="truncate text-[14px] text-ink">{c.name}</span>
+                  <span className="shrink-0 text-[12px] text-ink4">{count(c)}</span>
                 </button>
               </li>
             ))}
           </ul>
         )}
       </main>
-
       <ErrorLine error={error} onClose={() => setError(null)} />
-      <form
-        className="flex items-center gap-2 border-t border-line px-4 py-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void create();
-        }}
-      >
-        <div className="flex shrink-0 rounded-full border border-line2 bg-paper p-0.5 text-xs">
-          {(['list', 'habits'] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => setKind(k)}
-              className={`rounded-full px-3 py-1.5 ${kind === k ? 'bg-amber/15 text-amber' : 'text-ink3'}`}
-            >
-              {k === 'list' ? '¶ list' : '▦ habits'}
-            </button>
-          ))}
-        </div>
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder={kind === 'list' ? 'new collection…' : 'new habit tracker…'}
-          className="h-10 min-w-0 flex-1 rounded-2xl border border-line2 bg-paper px-4 text-[15px] text-ink outline-none placeholder:text-ink4 focus:border-amber/40"
-        />
-        <button
-          type="submit"
-          disabled={!name.trim()}
-          className="h-10 shrink-0 rounded-full bg-amber/15 px-4 text-sm text-amber disabled:opacity-40"
-        >
-          create
-        </button>
-      </form>
+      {menu && (
+        <Menu at={menu.at} title={menu.c.name} onClose={() => setMenu(null)}>
+          <MenuItem onClick={() => (setMenu(null), open(menu.c.id))}>Open</MenuItem>
+          {menu.i > 0 && (
+            <MenuItem onClick={() => (setMenu(null), void attempt(() => api.moveCollection(menu.c.id, true)))}>
+              Move up
+            </MenuItem>
+          )}
+          {menu.i < collections.length - 1 && (
+            <MenuItem onClick={() => (setMenu(null), void attempt(() => api.moveCollection(menu.c.id, false)))}>
+              Move down
+            </MenuItem>
+          )}
+        </Menu>
+      )}
     </div>
   );
 }

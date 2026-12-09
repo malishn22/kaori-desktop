@@ -1,30 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type Entry } from '../api';
 import type { Run } from '../journal';
-import {
-  addMonths,
-  calendarDay,
-  daysOfMonth,
-  monthLabel,
-  monthStart,
-  today,
-} from '../dates';
+import { addMonths, calendarDay, daysOfMonth, monthLabel, monthStart, today } from '../dates';
+import { Menu, MenuDivider, MenuField, MenuItem, fieldClass, type Anchor } from './Menu';
 
-// A month of a habit tracker, the paper way: habits down the side, the month's days across,
-// a filled square for each day a habit was kept. Tap a square to tick or untick it.
-export function HabitGrid({
-  collectionId,
-  habits,
-  run,
-}: {
-  collectionId: string;
-  habits: Entry[];
-  run: Run;
-}) {
+// A month of a habit tracker: habits down the side, the month's days across, a filled dot for
+// each day a habit was kept. Tap a dot to tick it; long-press or right-click a habit to rename
+// or remove it.
+export function HabitGrid({ collectionId, habits, run }: { collectionId: string; habits: Entry[]; run: Run }) {
   const t = today();
   const [month, setMonth] = useState(() => monthStart(t));
   const [marks, setMarks] = useState<Set<string>>(new Set());
-  const [editing, setEditing] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ habit: Entry; at: Anchor } | null>(null);
   const days = useMemo(() => daysOfMonth(month), [month]);
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -39,48 +26,31 @@ export function HabitGrid({
 
   // Bring today into view on the current month (phones show about a week at a time).
   useEffect(() => {
-    const el = scroller.current?.querySelector<HTMLElement>('[data-today]');
-    el?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    scroller.current
+      ?.querySelector<HTMLElement>('[data-today]')
+      ?.scrollIntoView({ inline: 'center', block: 'nearest' });
   }, [month]);
 
   const toggle = (entryId: string, date: string) =>
     void run(() => api.toggleHabit(entryId, date)).then(loadMarks);
 
   const top = habits.filter((h) => h.depth === 0);
-  if (top.length === 0) {
-    return (
-      <p className="mt-10 text-center font-kalam text-lg text-ink4">
-        no habits yet. add one below.
-      </p>
-    );
-  }
+  if (top.length === 0) return <p className="px-1 py-6 text-[13px] text-ink4">No habits yet. Use + to add one.</p>;
 
   return (
     <div onClick={(e) => e.stopPropagation()}>
-      <div className="mb-2 flex items-center justify-center gap-3">
-        <button
-          type="button"
-          onClick={() => setMonth(addMonths(month, -1))}
-          className="rounded-full px-2 text-lg text-ink3 hover:text-ink"
-          aria-label="previous month"
-        >
+      <div className="mb-1 flex items-center gap-1 px-1">
+        <button type="button" aria-label="previous month" onClick={() => setMonth(addMonths(month, -1))} className="px-1.5 text-[16px] text-ink4 hover:text-ink2">
           ‹
         </button>
-        <span className="min-w-36 text-center font-kalam text-lg font-bold text-ink2">
-          {monthLabel(month)}
-        </span>
-        <button
-          type="button"
-          onClick={() => setMonth(addMonths(month, 1))}
-          className="rounded-full px-2 text-lg text-ink3 hover:text-ink"
-          aria-label="next month"
-        >
+        <span className="text-[12px] text-ink3">{monthLabel(month)}</span>
+        <button type="button" aria-label="next month" onClick={() => setMonth(addMonths(month, 1))} className="px-1.5 text-[16px] text-ink4 hover:text-ink2">
           ›
         </button>
       </div>
 
       <div ref={scroller} className="overflow-x-auto pb-2">
-        <table className="border-separate border-spacing-0.5">
+        <table className="border-separate border-spacing-x-1 border-spacing-y-1">
           <thead>
             <tr>
               <th className="sticky left-0 z-10 bg-bg" />
@@ -90,9 +60,7 @@ export function HabitGrid({
                   <th
                     key={d}
                     data-today={d === t ? '' : undefined}
-                    className={`w-7 text-center text-[10px] font-normal leading-tight ${
-                      d === t ? 'text-amber' : 'text-ink4'
-                    }`}
+                    className={`w-6 text-center text-[10px] font-normal leading-tight ${d === t ? 'text-accent' : 'text-ink4'}`}
                   >
                     {weekday}
                     <br />
@@ -105,42 +73,28 @@ export function HabitGrid({
           <tbody>
             {top.map((h) => (
               <tr key={h.id}>
-                <th className="sticky left-0 z-10 max-w-36 bg-bg pr-2 text-left font-normal">
-                  {editing === h.id ? (
-                    <HabitNameEditor
-                      habit={h}
-                      done={() => setEditing(null)}
-                      rename={(text) => run(() => api.editText(h.id, text))}
-                      remove={() => run(() => api.remove(h.id))}
-                    />
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setEditing(h.id)}
-                      className="block w-full truncate py-1 text-left text-sm text-ink hover:text-amber"
-                      title="rename or remove"
-                    >
-                      {h.text}
-                    </button>
-                  )}
+                <th className="sticky left-0 z-10 max-w-32 bg-bg pr-2 text-left font-normal">
+                  <span
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setMenu({ habit: h, at: { x: e.clientX, y: e.clientY } });
+                    }}
+                    className="no-callout block truncate text-[13px] text-ink"
+                  >
+                    {h.text}
+                  </span>
                 </th>
                 {days.map((d) => {
                   const on = marks.has(`${h.id}|${d}`);
                   return (
-                    <td key={d} className="p-0">
+                    <td key={d} className="p-0 text-center">
                       <button
                         type="button"
                         aria-label={`${h.text} on ${d}: ${on ? 'done' : 'not done'}`}
                         aria-pressed={on}
                         onClick={() => toggle(h.id, d)}
-                        className={`block size-7 rounded-md border transition-colors ${
-                          on
-                            ? 'border-amber/60 bg-amber/70'
-                            : d === t
-                              ? 'border-amber/40 bg-paper hover:bg-paper2'
-                              : d > t
-                                ? 'border-line bg-transparent hover:bg-bg2'
-                                : 'border-line2 bg-bg2 hover:bg-paper'
+                        className={`inline-block size-5 rounded-full transition-colors ${
+                          on ? 'bg-accent' : d > t ? 'bg-field/40' : 'bg-field hover:bg-edge'
                         }`}
                       />
                     </td>
@@ -151,49 +105,59 @@ export function HabitGrid({
           </tbody>
         </table>
       </div>
+
+      {menu && (
+        <HabitMenu
+          at={menu.at}
+          habit={menu.habit}
+          onClose={() => setMenu(null)}
+          rename={(text) => run(() => api.editText(menu.habit.id, text))}
+          remove={() => void run(() => api.remove(menu.habit.id))}
+        />
+      )}
     </div>
   );
 }
 
-function HabitNameEditor({
+function HabitMenu({
+  at,
   habit,
-  done,
+  onClose,
   rename,
   remove,
 }: {
+  at: Anchor;
   habit: Entry;
-  done: () => void;
+  onClose: () => void;
   rename: (text: string) => Promise<boolean>;
-  remove: () => Promise<boolean>;
+  remove: () => void;
 }) {
   const [text, setText] = useState(habit.text);
+  const save = () => void rename(text).then((ok) => ok && onClose());
   return (
-    <div className="flex items-center gap-1">
-      <input
-        autoFocus
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') void rename(text).then(done);
-          if (e.key === 'Escape') done();
+    <Menu at={at} title={habit.text} onClose={onClose}>
+      <MenuField>
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && save()}
+          aria-label="habit name"
+          className={fieldClass}
+        />
+        <button type="button" onClick={save} className="rounded-lg px-2 py-1 text-[13px] text-accent">
+          Rename
+        </button>
+      </MenuField>
+      <MenuDivider />
+      <MenuItem
+        danger
+        onClick={() => {
+          remove();
+          onClose();
         }}
-        className="w-28 rounded bg-paper px-1.5 py-1 text-sm text-ink outline-none"
-      />
-      <button
-        type="button"
-        onClick={() => void rename(text).then(done)}
-        className="text-xs text-ink3 hover:text-ink"
       >
-        ok
-      </button>
-      <button
-        type="button"
-        onClick={() => void remove().then(done)}
-        className="text-xs text-ink4 hover:text-red-300"
-        aria-label="remove habit"
-      >
-        ×
-      </button>
-    </div>
+        Remove habit
+      </MenuItem>
+    </Menu>
   );
 }

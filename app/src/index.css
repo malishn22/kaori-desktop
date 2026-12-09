@@ -1,22 +1,22 @@
 @import 'tailwindcss';
 
-/* Kaori's "warm ink" tone with the amber accent, carried over from the previous apps. */
+/* Kaori's one look: always dark, greys, and a single clay accent used sparingly
+   (today, the add/send buttons, the active tab, priority, a ticked habit, focus). */
 @theme {
-  --color-bg: #13110e;
-  --color-bg2: #1c1814;
-  --color-paper: #251f19;
-  --color-paper2: #2c251d;
-  --color-line: rgba(232, 216, 184, 0.07);
-  --color-line2: rgba(232, 216, 184, 0.13);
-  --color-ink: #ede4d3;
-  --color-ink2: rgba(237, 228, 211, 0.75);
-  --color-ink3: rgba(237, 228, 211, 0.5);
-  --color-ink4: rgba(237, 228, 211, 0.32);
-  --color-amber: #e8c89a;
-  --color-cream: #f0e0c0;
+  --color-bg: #161618;
+  --color-bar: #1b1b1e;
+  --color-field: #232326;
+  --color-line: #232326;
+  --color-edge: #29292d;
+  --color-ink: #e9e7e4;
+  --color-ink2: #c3c1c6;
+  --color-ink3: #8c8a90;
+  --color-ink4: #5e5c63;
+  --color-accent: #d98a6c;
+  --color-on-accent: #241510;
+  --color-danger: #e07a6e;
 
-  --font-sans: 'Geist', system-ui, sans-serif;
-  --font-kalam: 'Kalam', cursive;
+  --font-sans: 'DM Sans Variable', system-ui, sans-serif;
 }
 
 html,
@@ -30,12 +30,22 @@ body {
   background: var(--color-bg);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.4;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
+  color-scheme: dark;
 }
 
-/* Native date input picker icon in the theme's ink, not black. */
-input[type='date']::-webkit-calendar-picker-indicator {
-  filter: invert(0.85) sepia(0.2);
+:focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+/* Bullets open their menu on long-press; keep the OS's own text-selection callout out of it. */
+.no-callout {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
