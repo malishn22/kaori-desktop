@@ -72,29 +72,31 @@ export function IndexPage({
           </HeaderButton>
         }
       />
-      <main className="flex-1 overflow-y-auto px-3 py-2">
-        {collections.length === 0 ? (
-          <Empty>No collections yet. Use + to start one for a project, a list, or your habits.</Empty>
-        ) : (
-          <ul>
-            {collections.map((c, i) => (
-              <li key={c.id}>
-                <button
-                  type="button"
-                  onClick={() => open(c.id)}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    setMenu({ c, i, at: { x: e.clientX, y: e.clientY } });
-                  }}
-                  className="no-callout flex w-full items-baseline justify-between gap-3 rounded-md px-1 py-2 text-left hover:bg-field/60"
-                >
-                  <span className="truncate text-[14px] text-ink">{c.name}</span>
-                  <span className="shrink-0 text-[12px] text-ink4">{count(c)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+      <main className="flex-1 overflow-y-auto">
+        <div className="column px-3 py-2">
+          {collections.length === 0 ? (
+            <Empty>No collections yet. Use + to start one for a project, a list, or your habits.</Empty>
+          ) : (
+            <ul>
+              {collections.map((c, i) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    onClick={() => open(c.id)}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setMenu({ c, i, at: { x: e.clientX, y: e.clientY } });
+                    }}
+                    className="no-callout flex w-full items-baseline justify-between gap-3 rounded-md px-1 py-2 text-left hover:bg-field/60"
+                  >
+                    <span className="truncate text-[14px] text-ink xl:text-[15px]">{c.name}</span>
+                    <span className="shrink-0 text-[12px] text-ink4">{count(c)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </main>
       <ErrorLine error={error} onClose={() => setError(null)} />
       {menu && (

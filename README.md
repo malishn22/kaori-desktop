@@ -38,9 +38,9 @@ Everything is logged with **rapid logging**:
 | Bullet | Meaning                     | Type it as      |
 | ------ | --------------------------- | --------------- |
 | •      | task                        | `call the bank` |
-| ×      | task, done                  | `x call the bank` |
-| >      | task, migrated to a later day | (action)      |
-| <      | task, scheduled for a future date | (action)  |
+| ✓      | task, done                  | `x call the bank` |
+| ›      | task, migrated to a later day | (action)      |
+| ‹      | task, scheduled for a future date | (action)  |
 | ○      | event                       | `o dentist 14:00` |
 | –      | note                        | `- felt rested` |
 | ~~text~~ | no longer relevant        | (action)        |

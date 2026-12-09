@@ -5,6 +5,7 @@ import { useLogPage } from '../journal';
 import { useComposer } from '../composer';
 import { EntryList } from '../components/EntryList';
 import { ErrorLine, PageHeader, SectionTitle } from '../components/Chrome';
+import { Select } from '../components/Pickers';
 
 /** How many months ahead are always shown, even when empty, so there is somewhere to write. */
 const SHOWN_MONTHS = 6;
@@ -46,18 +47,12 @@ export function FuturePage() {
       () => ({
         placeholder: `Add to ${label(target)}`,
         extra: (
-          <select
+          <Select
+            label="month"
             value={target}
-            onChange={(e) => setTarget(e.target.value)}
-            aria-label="month"
-            className="h-9 shrink-0 rounded-2xl bg-field px-2.5 text-[13px] text-ink2 outline-none"
-          >
-            {months.map((m) => (
-              <option key={m} value={m}>
-                {label(m)}
-              </option>
-            ))}
-          </select>
+            onChange={setTarget}
+            options={months.map((m) => ({ value: m, label: label(m) }))}
+          />
         ),
         submit: (text: string) => run(() => api.log({ scope: 'month', date: target }, text)),
       }),
@@ -68,27 +63,29 @@ export function FuturePage() {
   return (
     <div className="flex h-full flex-col" onClick={sel.clear}>
       <PageHeader title="Future log" />
-      <main className="flex-1 overflow-y-auto px-3 pb-4">
-        <div className="grid gap-x-8 md:grid-cols-2">
-          {months.map((m) => {
-            const items = byMonth.get(m) ?? [];
-            return (
-              <section key={m} className="mb-1">
-                <SectionTitle>{label(m)}</SectionTitle>
-                {items.length === 0 ? (
-                  <p className="px-1 py-1 text-[13px] text-ink4">—</p>
-                ) : (
-                  <EntryList
-                    entries={items}
-                    sel={sel}
-                    run={run}
-                    actionsFor={actionsFor}
-                    meta={(e) => (e.scope === 'day' && e.depth === 0 ? dayMeta(e.logDate) : undefined)}
-                  />
-                )}
-              </section>
-            );
-          })}
+      <main className="flex-1 overflow-y-auto">
+        <div className="column px-3 pb-4">
+          <div className="grid gap-x-8 md:grid-cols-2">
+            {months.map((m) => {
+              const items = byMonth.get(m) ?? [];
+              return (
+                <section key={m} className="mb-1">
+                  <SectionTitle>{label(m)}</SectionTitle>
+                  {items.length === 0 ? (
+                    <p className="px-1 py-1 text-[13px] text-ink4">—</p>
+                  ) : (
+                    <EntryList
+                      entries={items}
+                      sel={sel}
+                      run={run}
+                      actionsFor={actionsFor}
+                      meta={(e) => (e.scope === 'day' && e.depth === 0 ? dayMeta(e.logDate) : undefined)}
+                    />
+                  )}
+                </section>
+              );
+            })}
+          </div>
         </div>
       </main>
       <ErrorLine error={error} onClose={() => setError(null)} />

@@ -63,53 +63,55 @@ export function MonthlyPage({
         onPrev={() => setMonth(addMonths(month, -1))}
         onNext={() => setMonth(addMonths(month, 1))}
       />
-      <main className="flex-1 overflow-y-auto px-3 pb-4">
-        <div className="grid gap-x-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <section>
-            <SectionTitle>Calendar</SectionTitle>
-            <ol>
-              {daysOfMonth(month).map((day) => {
-                const { num, weekday } = calendarDay(day);
-                const dayEvents = eventsByDay.get(day) ?? [];
-                return (
-                  <li key={day}>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openDay(day);
-                      }}
-                      className="flex w-full items-baseline gap-2 rounded-md px-1 py-[3px] text-left text-[13px] hover:bg-field/60"
-                    >
-                      <span
-                        className={`w-5 shrink-0 text-right tabular-nums ${day === t ? 'text-accent' : 'text-ink3'}`}
+      <main className="flex-1 overflow-y-auto">
+        <div className="column px-3 pb-4">
+          <div className="grid gap-x-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <section>
+              <SectionTitle>Calendar</SectionTitle>
+              <ol>
+                {daysOfMonth(month).map((day) => {
+                  const { num, weekday } = calendarDay(day);
+                  const dayEvents = eventsByDay.get(day) ?? [];
+                  return (
+                    <li key={day}>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openDay(day);
+                        }}
+                        className="flex w-full items-baseline gap-2 rounded-md px-1 py-[3px] text-left text-[13px] xl:text-[14px] hover:bg-field/60"
                       >
-                        {num}
-                      </span>
-                      <span className="w-3 shrink-0 text-ink4">{weekday}</span>
-                      <span className="min-w-0 truncate text-ink2">
-                        {dayEvents.map((e) => e.text).join(' · ')}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
+                        <span
+                          className={`w-5 shrink-0 text-right tabular-nums ${day === t ? 'text-accent' : 'text-ink3'}`}
+                        >
+                          {num}
+                        </span>
+                        <span className="w-3 shrink-0 text-ink4">{weekday}</span>
+                        <span className="min-w-0 truncate text-ink2">
+                          {dayEvents.map((e) => e.text).join(' · ')}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
 
-          <section>
-            <SectionTitle>Tasks</SectionTitle>
-            {isCurrent && carried.length > 0 && (
-              <Earlier count={carried.length} label="from earlier months">
-                <EntryList entries={carried} flat meta={(e) => monthLabel(e.logDate, false)} {...list} />
-              </Earlier>
-            )}
-            {tasks.length === 0 ? (
-              <Empty>No tasks for this month yet.</Empty>
-            ) : (
-              <EntryList entries={tasks} {...list} />
-            )}
-          </section>
+            <section>
+              <SectionTitle>Tasks</SectionTitle>
+              {isCurrent && carried.length > 0 && (
+                <Earlier count={carried.length} label="from earlier months">
+                  <EntryList entries={carried} flat meta={(e) => monthLabel(e.logDate, false)} {...list} />
+                </Earlier>
+              )}
+              {tasks.length === 0 ? (
+                <Empty>No tasks for this month yet.</Empty>
+              ) : (
+                <EntryList entries={tasks} {...list} />
+              )}
+            </section>
+          </div>
         </div>
       </main>
       <ErrorLine error={error} onClose={() => setError(null)} />

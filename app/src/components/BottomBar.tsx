@@ -24,14 +24,14 @@ export function BottomBar({ page, onChange }: { page: Page; onChange: (p: Page) 
       {open && config ? (
         <Composer config={config} close={() => setOpen(false)} />
       ) : (
-        <nav className="flex items-center gap-1 px-3 py-2">
+        <nav className="column flex items-center gap-1 px-3 py-2">
           {TABS.map((t) => (
             <button
               key={t.page}
               type="button"
               onClick={() => onChange(t.page)}
               aria-current={t.page === page ? 'page' : undefined}
-              className={`rounded-md px-2.5 py-1.5 text-[13px] ${
+              className={`rounded-md px-2.5 py-1.5 text-[13px] xl:text-[14px] ${
                 t.page === page ? 'text-ink' : 'text-ink4 hover:text-ink3'
               }`}
             >
@@ -75,7 +75,7 @@ function Composer({ config, close }: { config: ComposerConfig; close: () => void
   }
 
   return (
-    <div className="px-3 pb-3 pt-2.5">
+    <div className="column px-3 pb-3 pt-2.5">
       <div className="mb-2 flex items-center gap-1">
         {chips.map((c) => (
           <button

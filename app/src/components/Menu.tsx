@@ -12,11 +12,14 @@ export function Menu({
   at,
   title,
   onClose,
+  focusFirst,
   children,
 }: {
   at: Anchor;
   title?: string;
   onClose: () => void;
+  /** Focus the current option (or the first item) on open, for keyboard use. */
+  focusFirst?: boolean;
   children: React.ReactNode;
 }) {
   const narrow = window.innerWidth < 640;
@@ -28,6 +31,24 @@ export function Menu({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+
+  useEffect(() => {
+    if (!focusFirst) return;
+    const items = panel.current?.querySelectorAll<HTMLElement>('[role="menuitem"]');
+    const on = panel.current?.querySelector<HTMLElement>('[role="menuitem"][data-on]');
+    (on ?? items?.[0])?.focus();
+  }, [focusFirst]);
+
+  // ↑/↓ move between items.
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const items = [...(panel.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    if (!items.length) return;
+    e.preventDefault();
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    const next = e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+    items[i < 0 ? 0 : next].focus();
+  };
 
   // Keep the panel on screen once its height is known.
   useLayoutEffect(() => {
@@ -45,6 +66,7 @@ export function Menu({
       <div
         ref={panel}
         role="menu"
+        onKeyDown={onKeyDown}
         onClick={(e) => e.stopPropagation()}
         className={
           narrow
@@ -81,8 +103,9 @@ export function MenuItem({
     <button
       type="button"
       role="menuitem"
+      data-on={on ? '' : undefined}
       onClick={onClick}
-      className={`flex w-full items-center justify-between gap-3 px-4 py-2 text-left text-[14px] hover:bg-field ${
+      className={`flex w-full items-center justify-between gap-3 px-4 py-2 text-left text-[14px] outline-none hover:bg-field focus-visible:bg-field ${
         danger ? 'text-danger' : 'text-ink'
       }`}
     >

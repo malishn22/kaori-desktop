@@ -6,7 +6,7 @@ export function glyph(e: Pick<Entry, 'kind' | 'state'>): string {
   if (e.kind === 'note') return '–';
   switch (e.state) {
     case 'done':
-      return '×';
+      return '✓';
     case 'migrated':
       return '›';
     case 'scheduled':

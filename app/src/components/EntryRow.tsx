@@ -90,7 +90,7 @@ export function EntryRow({
               }
               if (e.key === 'Escape') onStopEdit();
             }}
-            className="min-w-0 flex-1 resize-none bg-transparent text-[14px] leading-[22px] text-ink outline-none"
+            className="min-w-0 flex-1 resize-none bg-transparent text-[14px] leading-[22px] xl:text-[15px] text-ink outline-none"
             style={{ fieldSizing: 'content' } as React.CSSProperties}
           />
         ) : (
@@ -100,7 +100,7 @@ export function EntryRow({
               onSelect();
               onStartEdit();
             }}
-            className={`min-w-0 flex-1 cursor-text whitespace-pre-wrap break-words text-[14px] leading-[22px] ${textTone} ${
+            className={`min-w-0 flex-1 cursor-text whitespace-pre-wrap break-words text-[14px] leading-[22px] xl:text-[15px] ${textTone} ${
               entry.state === 'irrelevant' ? 'line-through decoration-ink4' : ''
             }`}
           >

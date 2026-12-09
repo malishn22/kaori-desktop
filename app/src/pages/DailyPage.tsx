@@ -46,17 +46,19 @@ export function DailyPage({ date, setDate }: { date: string; setDate: (d: string
         onPrev={() => setDate(addDays(date, -1))}
         onNext={() => setDate(addDays(date, 1))}
       />
-      <main className="flex-1 overflow-y-auto px-3 py-2">
-        {isToday && carried.length > 0 && (
-          <Earlier count={carried.length} label="from earlier">
-            <EntryList entries={carried} flat meta={(e) => shortLabel(e.logDate)} {...list} />
-          </Earlier>
-        )}
-        {entries.length === 0 ? (
-          <Empty>{isToday ? 'Nothing logged yet today.' : 'Nothing logged this day.'}</Empty>
-        ) : (
-          <EntryList entries={entries} {...list} />
-        )}
+      <main className="flex-1 overflow-y-auto">
+        <div className="column px-3 py-2">
+          {isToday && carried.length > 0 && (
+            <Earlier count={carried.length} label="from earlier">
+              <EntryList entries={carried} flat meta={(e) => shortLabel(e.logDate)} {...list} />
+            </Earlier>
+          )}
+          {entries.length === 0 ? (
+            <Empty>{isToday ? 'Nothing logged yet today.' : 'Nothing logged this day.'}</Empty>
+          ) : (
+            <EntryList entries={entries} {...list} />
+          )}
+        </div>
       </main>
       <ErrorLine error={error} onClose={() => setError(null)} />
     </div>

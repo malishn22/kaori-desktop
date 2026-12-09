@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { Entry, Kind, Place } from '../api';
 import { useCollections } from '../collections';
-import { addDays, addMonths, monthLabel, monthStart, shortLabel, today } from '../dates';
-import { Menu, MenuDivider, MenuField, MenuItem, fieldClass, type Anchor } from './Menu';
+import { addDays, addMonths, monthLabel, shortLabel, today } from '../dates';
+import { Menu, MenuDivider, MenuItem, type Anchor } from './Menu';
+import { DatePicker, MonthPicker, ReminderPicker } from './Pickers';
 
 export type Actions = {
   setState: (state: Entry['state']) => void;
@@ -40,29 +41,6 @@ function defaultReminder(entry: Entry): string {
   now.setMinutes(0, 0, 0);
   now.setHours(now.getHours() + 1);
   return `${t}T${String(now.getHours()).padStart(2, '0')}:00`;
-}
-
-function RemindField({ initial, onSet }: { initial: string; onSet: (value: string) => void }) {
-  const [value, setValue] = useState(initial);
-  return (
-    <MenuField>
-      <input
-        type="datetime-local"
-        autoFocus
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && value && onSet(value)}
-        className={fieldClass}
-      />
-      <button
-        type="button"
-        onClick={() => value && onSet(value)}
-        className="rounded-lg px-2 py-1 text-[13px] text-accent"
-      >
-        Set
-      </button>
-    </MenuField>
-  );
 }
 
 // Everything that can be done to a bullet, out of sight until asked for.
@@ -121,32 +99,17 @@ export function BulletMenu({
           </MenuItem>
           <MenuItem onClick={() => setPicking(picking === 'day' ? null : 'day')}>Schedule on a day…</MenuItem>
           {picking === 'day' && (
-            <MenuField>
-              <input
-                type="date"
-                min={firstDay}
-                autoFocus
-                onChange={(e) =>
-                  e.target.value && run(() => actions.migrate({ scope: 'day', date: e.target.value }))()
-                }
-                className={fieldClass}
-              />
-            </MenuField>
+            <DatePicker
+              min={firstDay}
+              onPick={(d) => run(() => actions.migrate({ scope: 'day', date: d }))()}
+            />
           )}
           <MenuItem onClick={() => setPicking(picking === 'month' ? null : 'month')}>Schedule in a month…</MenuItem>
           {picking === 'month' && (
-            <MenuField>
-              <input
-                type="month"
-                min={nextMonth.slice(0, 7)}
-                autoFocus
-                onChange={(e) =>
-                  e.target.value &&
-                  run(() => actions.migrate({ scope: 'month', date: monthStart(`${e.target.value}-01`) }))()
-                }
-                className={fieldClass}
-              />
-            </MenuField>
+            <MonthPicker
+              min={nextMonth}
+              onPick={(m) => run(() => actions.migrate({ scope: 'month', date: m }))()}
+            />
           )}
           {lists.length > 0 && (
             <MenuItem onClick={() => setPicking(picking === 'collection' ? null : 'collection')}>
@@ -175,9 +138,9 @@ export function BulletMenu({
           <>
             <MenuItem onClick={() => setPicking(picking === 'remind' ? null : 'remind')}>Remind me…</MenuItem>
             {picking === 'remind' && (
-              <RemindField
+              <ReminderPicker
                 initial={defaultReminder(entry)}
-                onSet={(v) => run(() => actions.remind(`${v}:00`))()}
+                onSet={(v) => run(() => actions.remind(v))()}
               />
             )}
           </>

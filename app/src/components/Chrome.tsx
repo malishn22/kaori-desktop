@@ -26,42 +26,44 @@ export function PageHeader({
     'flex size-8 items-center justify-center rounded-full text-[18px] text-ink4 hover:text-ink2';
   return (
     <header
-      className="flex items-center gap-2 border-b border-line px-3 pb-2.5"
+      className="border-b border-line px-3 pb-2.5"
       style={{ paddingTop: 'max(env(safe-area-inset-top), 14px)' }}
     >
-      {onPrev ? (
-        <button type="button" aria-label="previous" onClick={onPrev} className={nav}>
-          ‹
-        </button>
-      ) : (
-        <span className="size-8" />
-      )}
-      <button
-        type="button"
-        onClick={onTitle}
-        disabled={!onTitle}
-        className="min-w-0 flex-1 text-center disabled:cursor-default"
-      >
-        <span className="block truncate text-[15px] font-medium text-ink">{title}</span>
-        {subtitle && (
-          <span className={`block text-[11px] ${subtitleAccent ? 'text-accent' : 'text-ink4'}`}>
-            {subtitle}
-          </span>
+      <div className="column flex items-center gap-2">
+        {onPrev ? (
+          <button type="button" aria-label="previous" onClick={onPrev} className={nav}>
+            ‹
+          </button>
+        ) : (
+          <span className="size-8" />
         )}
-      </button>
-      {onNext ? (
-        <button type="button" aria-label="next" onClick={onNext} className={nav}>
-          ›
+        <button
+          type="button"
+          onClick={onTitle}
+          disabled={!onTitle}
+          className="min-w-0 flex-1 text-center disabled:cursor-default"
+        >
+          <span className="block truncate text-[15px] font-medium text-ink xl:text-[16px]">{title}</span>
+          {subtitle && (
+            <span className={`block text-[11px] ${subtitleAccent ? 'text-accent' : 'text-ink4'}`}>
+              {subtitle}
+            </span>
+          )}
         </button>
-      ) : (
-        (right ?? <span className="size-8" />)
-      )}
+        {onNext ? (
+          <button type="button" aria-label="next" onClick={onNext} className={nav}>
+            ›
+          </button>
+        ) : (
+          (right ?? <span className="size-8" />)
+        )}
+      </div>
     </header>
   );
 }
 
 export function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <h2 className="px-1 pb-1 pt-3 text-[12px] text-ink3">{children}</h2>;
+  return <h2 className="px-1 pb-1 pt-3 text-[12px] text-ink3 xl:text-[13px]">{children}</h2>;
 }
 
 /** A collapsed "N from earlier ›" line that opens the list in place. */

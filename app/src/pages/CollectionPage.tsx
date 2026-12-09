@@ -60,14 +60,16 @@ export function CollectionPage({ id, back }: { id: string; back: () => void }) {
           </HeaderButton>
         }
       />
-      <main className="flex-1 overflow-y-auto px-3 py-2">
-        {habits ? (
-          <HabitGrid collectionId={id} habits={entries} run={run} />
-        ) : entries.length === 0 ? (
-          <Empty>Nothing here yet. Use + to add to this collection.</Empty>
-        ) : (
-          <EntryList entries={entries} sel={sel} run={run} actionsFor={actionsFor} />
-        )}
+      <main className="flex-1 overflow-y-auto">
+        <div className="column px-3 py-2">
+          {habits ? (
+            <HabitGrid collectionId={id} habits={entries} run={run} />
+          ) : entries.length === 0 ? (
+            <Empty>Nothing here yet. Use + to add to this collection.</Empty>
+          ) : (
+            <EntryList entries={entries} sel={sel} run={run} actionsFor={actionsFor} />
+          )}
+        </div>
       </main>
       <ErrorLine error={error} onClose={() => setError(null)} />
       {menu && collection && (

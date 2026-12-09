@@ -29,54 +29,56 @@ export function SettingsPage({ back }: { back: () => void }) {
   return (
     <div className="flex h-full flex-col">
       <PageHeader title="Settings" onPrev={back} />
-      <main className="flex-1 overflow-y-auto px-3 pb-6">
-        <SectionTitle>Name</SectionTitle>
-        <form
-          className="flex gap-2 px-1"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void attempt(() => update({ name }));
-          }}
-        >
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Your name"
-            className={fieldClass}
-          />
-          <button type="submit" disabled={name.trim() === settings.name} className={smallButton}>
-            Save
-          </button>
-        </form>
+      <main className="flex-1 overflow-y-auto">
+        <div className="column px-3 pb-6">
+          <SectionTitle>Name</SectionTitle>
+          <form
+            className="flex gap-2 px-1"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void attempt(() => update({ name }));
+            }}
+          >
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Your name"
+              className={fieldClass}
+            />
+            <button type="submit" disabled={name.trim() === settings.name} className={smallButton}>
+              Save
+            </button>
+          </form>
 
-        <SectionTitle>Reminders</SectionTitle>
-        <label className="flex items-center gap-3 px-1 py-1 text-[14px] text-ink">
-          <input
-            type="checkbox"
-            checked={settings.reminders}
-            onChange={(e) =>
-              void attempt(async () => {
-                await update({ reminders: e.target.checked });
-                syncPhoneReminders();
-              })
-            }
-            className="size-4 accent-[var(--color-accent)]"
-          />
-          Notify me when a reminder is due
-        </label>
-        <p className="px-1 text-[12px] text-ink4">
-          On desktop, reminders arrive while Kaori is open. On the phone, they arrive even when
-          it's closed.
-        </p>
+          <SectionTitle>Reminders</SectionTitle>
+          <label className="flex items-center gap-3 px-1 py-1 text-[14px] text-ink">
+            <input
+              type="checkbox"
+              checked={settings.reminders}
+              onChange={(e) =>
+                void attempt(async () => {
+                  await update({ reminders: e.target.checked });
+                  syncPhoneReminders();
+                })
+              }
+              className="size-4 accent-[var(--color-accent)]"
+            />
+            Notify me when a reminder is due
+          </label>
+          <p className="px-1 text-[12px] text-ink4">
+            On desktop, reminders arrive while Kaori is open. On the phone, they arrive even when
+            it's closed.
+          </p>
 
-        <SectionTitle>Import from the old Kaori</SectionTitle>
-        <ImportSection />
+          <SectionTitle>Import from the old Kaori</SectionTitle>
+          <ImportSection />
 
-        <SectionTitle>Dictation</SectionTitle>
-        <p className="px-1 text-[12px] text-ink4">
-          Use your device's own voice typing in any text box: the mic on the phone keyboard,
-          Win + H on Windows, or Fn twice on a Mac.
-        </p>
+          <SectionTitle>Dictation</SectionTitle>
+          <p className="px-1 text-[12px] text-ink4">
+            Use your device's own voice typing in any text box: the mic on the phone keyboard,
+            Win + H on Windows, or Fn twice on a Mac.
+          </p>
+        </div>
       </main>
       <ErrorLine error={error} onClose={() => setError(null)} />
     </div>

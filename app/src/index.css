@@ -43,6 +43,49 @@ body {
   outline-offset: 1px;
 }
 
+/* Scrollbars in the app's own style: thin, no track, a quiet thumb. Chromium (WebView2,
+   Android WebView) drops ::-webkit-scrollbar styling when the standard properties are set, so
+   those are only the fallback for engines without it. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-edge) transparent;
+  }
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-edge);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-ink4);
+}
+::-webkit-scrollbar-button {
+  display: none;
+}
+
+/* Page content, header and bottom-bar contents share one centred column; the bars themselves
+   span the window. */
+.column {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 48rem;
+}
+
+/* Large windows get a wider column (text steps up via xl: sizes in the components). */
+@media (min-width: 1280px) {
+  .column {
+    max-width: 56rem;
+  }
+}
+
 /* Bullets open their menu on long-press; keep the OS's own text-selection callout out of it. */
 .no-callout {
   -webkit-touch-callout: none;

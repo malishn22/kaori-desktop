@@ -38,7 +38,7 @@ function Frame() {
   useEffect(() => syncPhoneReminders(), []);
 
   return (
-    <div className="mx-auto flex h-full max-w-3xl flex-col">
+    <div className="flex h-full flex-col">
       {/* Touching the page closes the composer, back to the tabs. */}
       <div className="min-h-0 flex-1" onPointerDown={() => composer.setOpen(false)}>
         {page === 'daily' && <DailyPage date={date} setDate={setDate} />}
