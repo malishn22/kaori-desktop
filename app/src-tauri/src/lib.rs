@@ -1,0 +1,131 @@
+//! The Tauri shell: opens the journal database and exposes [`kaori_core::Journal`] to the UI
+//! as commands. No journal rules live here — each command is a thin wrapper, so the
+//! behaviour is the core's on every platform.
+
+use std::sync::Mutex;
+
+use chrono::NaiveDate;
+use kaori_core::{Entry, Journal, Kind, State};
+use tauri::Manager;
+
+/// One connection for the whole app, behind a mutex: SQLite work here is small and quick,
+/// so serialising it is simpler than a pool and never noticeable.
+struct Db(Mutex<Journal>);
+
+/// Errors cross to the UI as plain strings — the core's messages are written to be shown.
+type CmdResult<T> = Result<T, String>;
+
+fn with<T>(
+    db: &tauri::State<Db>,
+    f: impl FnOnce(&mut Journal) -> kaori_core::Result<T>,
+) -> CmdResult<T> {
+    let mut journal =
+        db.0.lock()
+            .map_err(|_| "the journal is unavailable".to_string())?;
+    f(&mut journal).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn day(db: tauri::State<Db>, date: NaiveDate) -> CmdResult<Vec<Entry>> {
+    with(&db, |j| j.day(date))
+}
+
+#[tauri::command]
+fn open_tasks_before(db: tauri::State<Db>, date: NaiveDate) -> CmdResult<Vec<Entry>> {
+    with(&db, |j| j.open_tasks_before(date))
+}
+
+#[tauri::command]
+fn log(
+    db: tauri::State<Db>,
+    date: NaiveDate,
+    text: String,
+    parent_id: Option<String>,
+) -> CmdResult<Vec<Entry>> {
+    with(&db, |j| j.log(date, &text, parent_id.as_deref()))
+}
+
+#[tauri::command]
+fn edit_text(db: tauri::State<Db>, id: String, text: String) -> CmdResult<Entry> {
+    with(&db, |j| j.edit_text(&id, &text))
+}
+
+#[tauri::command]
+fn set_kind(db: tauri::State<Db>, id: String, kind: Kind) -> CmdResult<Entry> {
+    with(&db, |j| j.set_kind(&id, kind))
+}
+
+#[tauri::command]
+fn set_state(db: tauri::State<Db>, id: String, state: State) -> CmdResult<Entry> {
+    with(&db, |j| j.set_state(&id, state))
+}
+
+#[tauri::command]
+fn set_priority(db: tauri::State<Db>, id: String, on: bool) -> CmdResult<Entry> {
+    with(&db, |j| j.set_priority(&id, on))
+}
+
+#[tauri::command]
+fn set_inspiration(db: tauri::State<Db>, id: String, on: bool) -> CmdResult<Entry> {
+    with(&db, |j| j.set_inspiration(&id, on))
+}
+
+#[tauri::command]
+fn indent(db: tauri::State<Db>, id: String) -> CmdResult<Entry> {
+    with(&db, |j| j.indent(&id))
+}
+
+#[tauri::command]
+fn outdent(db: tauri::State<Db>, id: String) -> CmdResult<Entry> {
+    with(&db, |j| j.outdent(&id))
+}
+
+#[tauri::command]
+fn reorder(db: tauri::State<Db>, id: String, up: bool) -> CmdResult<Entry> {
+    with(&db, |j| j.reorder(&id, up))
+}
+
+/// `today` comes from the UI: the user's local date is the UI's to know, not the core's.
+#[tauri::command]
+fn migrate(
+    db: tauri::State<Db>,
+    id: String,
+    target: NaiveDate,
+    today: NaiveDate,
+) -> CmdResult<Entry> {
+    with(&db, |j| j.migrate(&id, target, today))
+}
+
+#[tauri::command]
+fn delete(db: tauri::State<Db>, id: String) -> CmdResult<()> {
+    with(&db, |j| j.delete(&id))
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .setup(|app| {
+            let dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&dir)?;
+            let journal = Journal::open(dir.join("journal.db"))?;
+            app.manage(Db(Mutex::new(journal)));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            day,
+            open_tasks_before,
+            log,
+            edit_text,
+            set_kind,
+            set_state,
+            set_priority,
+            set_inspiration,
+            indent,
+            outdent,
+            reorder,
+            migrate,
+            delete,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Kaori");
+}

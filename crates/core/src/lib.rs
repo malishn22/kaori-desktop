@@ -1,0 +1,15 @@
+//! Kaori's journal core.
+//!
+//! Everything about the journal lives here: the Bullet Journal model, how it is stored, and the
+//! rules for changing it. The app shells (Tauri today) are thin layers that call into
+//! [`Journal`] and render what it returns, so the same behaviour holds on every platform.
+
+mod db;
+mod error;
+mod model;
+mod parse;
+
+pub use db::Journal;
+pub use error::{Error, Result};
+pub use model::{Entry, Kind, NewEntry, State};
+pub use parse::{ParsedLine, parse_line};

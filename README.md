@@ -1,0 +1,75 @@
+# Kaori
+
+A Bullet Journal for desktop and Android. One Rust core owns the journal — its data, its
+rules, its storage — and a Tauri 2 app puts one UI on top of it for every platform.
+
+## The journal
+
+Version 0.1 is the **daily log** with **rapid logging**:
+
+| Bullet | Meaning                     | Type it as      |
+| ------ | --------------------------- | --------------- |
+| •      | task                        | `call the bank` |
+| ×      | task, done                  | `x call the bank` |
+| >      | task, migrated to a later day | (action)      |
+| <      | task, scheduled for a future date | (action)  |
+| ○      | event                       | `o dentist 14:00` |
+| –      | note                        | `- felt rested` |
+| ~~text~~ | no longer relevant        | (action)        |
+
+Signifiers go in front: `* ` priority, `! ` inspiration (`* x renew passport`). Indent a line
+by two spaces to nest it; pasting several lines logs them all. On a phone, the round bullet
+button next to the input picks the type instead.
+
+Today's page also lists open tasks left on earlier days, so each one gets a decision: carry it
+forward (`>`), schedule it (`<`), finish it, or strike it.
+
+Keyboard (with a bullet selected): `x` complete · `Tab` / `Shift+Tab` nest / un-nest ·
+`Alt+↑/↓` move · `↑/↓` select · `Enter` edit · `Delete` delete · `Esc` deselect.
+
+## Layout
+
+```
+crates/core/     kaori-core: the journal model, SQLite storage, rapid-log parser. No UI.
+app/src-tauri/   Tauri shell: opens the database, exposes the core as commands.
+app/src/         React + TypeScript + Tailwind UI.
+```
+
+## Develop
+
+Prerequisites: Rust (stable), Node 20+, and the
+[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS.
+
+```bash
+cd app
+npm install
+npm run tauri dev        # desktop app with hot reload
+npm run tauri build      # installer / bundle for this OS
+```
+
+```bash
+cargo test -p kaori-core                         # journal rules
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all
+```
+
+### Android
+
+One-time: install the Android NDK (Android Studio → SDK Manager → SDK Tools), set
+`NDK_HOME`, and add the Rust targets:
+
+```bash
+rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+cd app && npm run tauri android init
+npm run tauri android dev      # on a connected phone
+npm run tauri android build    # APK / AAB
+```
+
+The app id is `com.kaori.journal`, so it installs next to the previous Kaori app
+(`com.kaori.app`) rather than replacing it.
+
+## Data
+
+The journal is one SQLite file, `journal.db`, in the OS's app-data folder for
+`com.kaori.journal`. Rows are never hard-deleted (tombstones) and carry UUIDv7 ids and
+`updated_at`, ready for sync later.

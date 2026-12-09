@@ -1,0 +1,26 @@
+# Rust
+/target
+
+# Node / Vite
+node_modules
+app/dist
+
+# Tauri generated (schemas regenerate on build; Android project from `tauri android init`
+# is committed later once it exists, if needed)
+app/src-tauri/gen/schemas
+
+# Local databases
+*.db
+*.db-shm
+*.db-wal
+
+# This repo is public: data exported from the old app holds real notes. Never commit it.
+*.export.json
+exports/
+
+# Editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.log

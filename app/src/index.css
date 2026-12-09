@@ -1,0 +1,41 @@
+@import 'tailwindcss';
+
+/* Kaori's "warm ink" tone with the amber accent, carried over from the previous apps. */
+@theme {
+  --color-bg: #13110e;
+  --color-bg2: #1c1814;
+  --color-paper: #251f19;
+  --color-paper2: #2c251d;
+  --color-line: rgba(232, 216, 184, 0.07);
+  --color-line2: rgba(232, 216, 184, 0.13);
+  --color-ink: #ede4d3;
+  --color-ink2: rgba(237, 228, 211, 0.75);
+  --color-ink3: rgba(237, 228, 211, 0.5);
+  --color-ink4: rgba(237, 228, 211, 0.32);
+  --color-amber: #e8c89a;
+  --color-cream: #f0e0c0;
+
+  --font-sans: 'Geist', system-ui, sans-serif;
+  --font-kalam: 'Kalam', cursive;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+/* Native date input picker icon in the theme's ink, not black. */
+input[type='date']::-webkit-calendar-picker-indicator {
+  filter: invert(0.85) sepia(0.2);
+}
