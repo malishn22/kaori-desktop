@@ -12,6 +12,8 @@ export type Actions = {
   indent: () => void;
   outdent: () => void;
   move: (up: boolean) => void;
+  /** Local 'YYYY-MM-DDTHH:MM:SS', or null to clear. */
+  remind: (at: string | null) => void;
   remove: () => void;
 };
 
@@ -68,6 +70,17 @@ function migrationTargets(entry: Entry) {
   return { t, firstDay, quickDay, nextMonth: addMonths(entry.logDate, 1) };
 }
 
+/** A sensible first suggestion: 9:00 on the bullet's day, or in an hour for today/undated. */
+function defaultReminder(entry: Entry): string {
+  const now = new Date();
+  const t = today();
+  if (entry.scope === 'day' && entry.logDate > t) return `${entry.logDate}T09:00`;
+  now.setMinutes(0, 0, 0);
+  now.setHours(now.getHours() + 1);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${t}T${pad(now.getHours())}:00`;
+}
+
 // What can be done to the selected bullet. Shown inline under it — works the same with a
 // mouse and a finger, with no hover-only controls.
 export function ActionBar({
@@ -80,6 +93,7 @@ export function ActionBar({
   onEdit: () => void;
 }) {
   const [picking, setPicking] = useState<'day' | 'month' | 'collection' | null>(null);
+  const [reminding, setReminding] = useState(false);
   const { collections } = useCollections();
   const targets = collections.filter(
     (c) => c.kind === 'list' && !(entry.scope === 'collection' && entry.collectionId === c.id),
@@ -166,6 +180,33 @@ export function ActionBar({
           )}
         </>
       )}
+      {entry.state === 'open' &&
+        (reminding ? (
+          <input
+            type="datetime-local"
+            autoFocus
+            defaultValue={entry.remindAt?.slice(0, 16) ?? defaultReminder(entry)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && e.currentTarget.value) {
+                actions.remind(`${e.currentTarget.value}:00`);
+                setReminding(false);
+              }
+            }}
+            onBlur={(e) => {
+              if (e.target.value && `${e.target.value}:00` !== entry.remindAt) {
+                actions.remind(`${e.target.value}:00`);
+              }
+              setReminding(false);
+            }}
+            className="rounded-md bg-paper2 px-2 py-1 text-xs text-ink outline-none"
+          />
+        ) : entry.remindAt ? (
+          <Btn active onClick={() => actions.remind(null)}>
+            ⏰ clear
+          </Btn>
+        ) : (
+          <Btn onClick={() => setReminding(true)}>⏰ remind…</Btn>
+        ))}
       <Divider />
       <Btn active={entry.priority} onClick={actions.togglePriority}>
         * priority

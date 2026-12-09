@@ -5,11 +5,14 @@ export function PageHeader({
   subtitle,
   onPrev,
   onNext,
+  action,
 }: {
   title: string;
   subtitle?: string | null;
   onPrev?: () => void;
   onNext?: () => void;
+  /** A control in the right-hand slot when there is no "next". */
+  action?: React.ReactNode;
 }) {
   const nav = 'flex size-9 items-center justify-center rounded-full text-xl text-ink3 hover:bg-paper hover:text-ink';
   return (
@@ -33,7 +36,7 @@ export function PageHeader({
           ›
         </button>
       ) : (
-        <span className="size-9" />
+        (action ?? <span className="size-9" />)
       )}
     </header>
   );

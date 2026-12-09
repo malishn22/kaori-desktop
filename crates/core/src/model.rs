@@ -183,6 +183,9 @@ pub struct Entry {
     pub source: Option<String>,
     pub created_at: String,
     pub updated_at: String,
+    /// When to remind about this bullet: the user's local wall-clock time,
+    /// `YYYY-MM-DDTHH:MM:SS`.
+    pub remind_at: Option<String>,
 }
 
 impl Entry {

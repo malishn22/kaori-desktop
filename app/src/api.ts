@@ -46,9 +46,34 @@ export type Entry = {
   source: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Local wall-clock time 'YYYY-MM-DDTHH:MM:SS', or null. */
+  remindAt: string | null;
+};
+
+export type Tone = 'warm-ink' | 'pure-black' | 'cool' | 'forest';
+export type Accent = 'amber' | 'cream' | 'coral' | 'sage' | 'mono';
+
+export type Settings = { name: string; tone: Tone; accent: Accent; reminders: boolean };
+
+export type ImportReport = {
+  collections: number;
+  tasks: number;
+  habits: number;
+  habitTicks: number;
+  notesWaiting: number;
+  skipped: number;
+  name: string | null;
+  dryRun: boolean;
 };
 
 export const api = {
+  settings: () => invoke<Settings>('settings'),
+  updateSettings: (patch: Partial<Settings>) => invoke<Settings>('update_settings', { patch }),
+  setReminder: (id: string, at: string | null) => invoke<Entry>('set_reminder', { id, at }),
+  upcomingReminders: () => invoke<Entry[]>('upcoming_reminders'),
+  importOldApp: (raw: string, dryRun: boolean) =>
+    invoke<ImportReport>('import_old_app', { raw, dryRun }),
+  platform: () => invoke<string>('platform'),
   day: (date: string) => invoke<Entry[]>('day', { date }),
   place: (place: Place) => invoke<Entry[]>('place', { place }),
   collections: () => invoke<CollectionSummary[]>('collections'),

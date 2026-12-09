@@ -21,6 +21,15 @@ An open task can be carried to today or a later day, to next month's list, or sc
 chosen day or month, or moved onto a collection; the original keeps a `>` (moved) or `<`
 (scheduled ahead) mark. A dated bullet that came from a collection shows its name.
 
+**Reminders:** any open bullet can get a reminder (its actions → ⏰ remind…). On desktop they
+notify while Kaori is open; on Android they are scheduled with the OS and arrive even when it
+is closed.
+
+**Settings** (gear on the index): your name, theme tone and accent, reminders on/off, and the
+import from the old Kaori app — paste or pick its "export data" JSON, preview, then import.
+Folders become collections, tasks become task bullets, routines become habits on a
+"routines" tracker. Notes are kept but not converted yet.
+
 Everything is logged with **rapid logging**:
 
 | Bullet | Meaning                     | Type it as      |

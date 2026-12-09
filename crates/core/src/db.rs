@@ -119,11 +119,23 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (entry_id, date)
     );
     ",
+    // 4 — app settings, and reminders on bullets. remind_at is the user's local wall-clock
+    // time ('YYYY-MM-DDTHH:MM:SS'); reminded_at records that a reminder has fired.
+    "
+    CREATE TABLE settings (
+        key         TEXT PRIMARY KEY,
+        value       TEXT NOT NULL,
+        updated_at  TEXT NOT NULL
+    );
+    ALTER TABLE entries ADD COLUMN remind_at TEXT;
+    ALTER TABLE entries ADD COLUMN reminded_at TEXT;
+    CREATE INDEX entries_by_reminder ON entries (remind_at) WHERE remind_at IS NOT NULL;
+    ",
 ];
 
 pub(crate) const ENTRY_COLUMNS: &str = "id, kind, text, state, priority, inspiration, scope, \
      log_date, parent_id, position, links, collection_id, origin_id, source, created_at, \
-     updated_at";
+     updated_at, remind_at";
 
 pub struct Journal {
     pub(crate) conn: Connection,
@@ -618,7 +630,7 @@ fn place_key(place: &Place) -> (&'static str, String) {
     }
 }
 
-fn get_entry(conn: &Connection, id: &str) -> Result<Entry> {
+pub(crate) fn get_entry(conn: &Connection, id: &str) -> Result<Entry> {
     conn.query_row(
         &format!("SELECT {ENTRY_COLUMNS} FROM entries WHERE id = ?1 AND deleted_at IS NULL"),
         params![id],
@@ -642,7 +654,7 @@ fn next_position(tx: &Transaction, place: &Place, parent: Option<&str>) -> Resul
 
 /// Insert a bullet at the end of its sibling list. `origin` marks a migrated copy and carries
 /// its links over, and its collection label unless the copy lands on a collection itself.
-fn insert_entry(
+pub(crate) fn insert_entry(
     tx: &Transaction,
     new: &NewEntry,
     state: State,
@@ -688,7 +700,7 @@ fn insert_entry(
     tx.execute(
         &format!(
             "INSERT INTO entries ({ENTRY_COLUMNS})
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, NULL, ?14, ?14)"
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, NULL, ?14, ?14, NULL)"
         ),
         params![
             id,
@@ -743,6 +755,7 @@ pub(crate) fn row_to_entry(row: &Row) -> rusqlite::Result<Entry> {
         source: row.get(13)?,
         created_at: row.get(14)?,
         updated_at: row.get(15)?,
+        remind_at: row.get(16)?,
     })
 }
 

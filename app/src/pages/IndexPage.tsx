@@ -5,7 +5,13 @@ import { Empty, ErrorLine, PageHeader } from '../components/Chrome';
 
 // The index: every collection — projects, lists, habit trackers — in the order the user
 // keeps them, with what's open on each. New collections are made here.
-export function IndexPage({ open }: { open: (id: string) => void }) {
+export function IndexPage({
+  open,
+  openSettings,
+}: {
+  open: (id: string) => void;
+  openSettings: () => void;
+}) {
   const { collections, refresh } = useCollections();
   const [name, setName] = useState('');
   const [kind, setKind] = useState<CollectionKind>('list');
@@ -41,7 +47,20 @@ export function IndexPage({ open }: { open: (id: string) => void }) {
 
   return (
     <div className="flex h-full flex-col">
-      <PageHeader title="index" subtitle="collections" />
+      <PageHeader
+        title="index"
+        subtitle="collections"
+        action={
+          <button
+            type="button"
+            aria-label="settings"
+            onClick={openSettings}
+            className="flex size-9 items-center justify-center rounded-full text-lg text-ink3 hover:bg-paper hover:text-ink"
+          >
+            ⚙
+          </button>
+        }
+      />
 
       <main className="flex-1 overflow-y-auto px-3 py-3">
         {collections.length === 0 ? (

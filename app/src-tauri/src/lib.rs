@@ -4,11 +4,14 @@
 
 use std::sync::Mutex;
 
-use chrono::NaiveDate;
+use chrono::{Local, NaiveDate, NaiveDateTime};
 use kaori_core::{
-    Collection, CollectionKind, CollectionSummary, Entry, HabitMark, Journal, Kind, Place, State,
+    Collection, CollectionKind, CollectionSummary, Entry, HabitMark, ImportReport, Journal, Kind,
+    Place, Settings, SettingsPatch, State,
 };
 use tauri::Manager;
+
+mod reminders;
 
 /// One connection for the whole app, behind a mutex: SQLite work here is small and quick,
 /// so serialising it is simpler than a pool and never noticeable.
@@ -172,17 +175,61 @@ fn delete(db: tauri::State<Db>, id: String) -> CmdResult<()> {
     with(&db, |j| j.delete(&id))
 }
 
+#[tauri::command]
+fn settings(db: tauri::State<Db>) -> CmdResult<Settings> {
+    with(&db, |j| j.settings())
+}
+
+#[tauri::command]
+fn update_settings(db: tauri::State<Db>, patch: SettingsPatch) -> CmdResult<Settings> {
+    with(&db, |j| j.update_settings(patch))
+}
+
+/// `at` is the user's local wall-clock time, or null to clear.
+#[tauri::command]
+fn set_reminder(db: tauri::State<Db>, id: String, at: Option<NaiveDateTime>) -> CmdResult<Entry> {
+    with(&db, |j| j.set_reminder(&id, at))
+}
+
+/// Reminders still ahead, for a phone to schedule with the OS.
+#[tauri::command]
+fn upcoming_reminders(db: tauri::State<Db>) -> CmdResult<Vec<Entry>> {
+    with(&db, |j| j.upcoming_reminders(Local::now().naive_local()))
+}
+
+/// Import the old Kaori app's export. Dates convert in this device's time zone.
+#[tauri::command]
+fn import_old_app(db: tauri::State<Db>, raw: String, dry_run: bool) -> CmdResult<ImportReport> {
+    with(&db, |j| j.import_old_app(&raw, dry_run, &Local))
+}
+
+/// The OS this is running on ("windows", "macos", "android", …): the UI schedules reminders
+/// itself only on Android.
+#[tauri::command]
+fn platform() -> &'static str {
+    std::env::consts::OS
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             let journal = Journal::open(dir.join("journal.db"))?;
             app.manage(Db(Mutex::new(journal)));
+            #[cfg(desktop)]
+            reminders::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            settings,
+            update_settings,
+            set_reminder,
+            upcoming_reminders,
+            import_old_app,
+            platform,
             day,
             place,
             collections,

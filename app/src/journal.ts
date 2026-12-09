@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type Entry } from './api';
 import type { Actions } from './components/ActionBar';
 import { today } from './dates';
+import { syncPhoneReminders } from './phoneReminders';
 
 /**
  * `run(change)` applies a journal change and then calls `reload`. Errors from the core are
@@ -22,6 +23,7 @@ export function useRunner(reload: () => Promise<void>) {
         await change();
         setError(null);
         await reload();
+        syncPhoneReminders();
         return true;
       } catch (e) {
         setError(String(e));
@@ -79,6 +81,7 @@ export function useActions(run: Run, clear: () => void) {
       indent: () => void run(() => api.indent(e.id)),
       outdent: () => void run(() => api.outdent(e.id)),
       move: (up) => void run(() => api.reorder(e.id, up)),
+      remind: (at) => void run(() => api.setReminder(e.id, at)),
       remove: () => void run(() => api.remove(e.id)).then(clear),
     }),
     [run, clear],

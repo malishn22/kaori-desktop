@@ -19,3 +19,4 @@ kaori-core = { path = "../../crates/core" }
 chrono.workspace = true
 serde.workspace = true
 tauri = { version = "2", features = [] }
+tauri-plugin-notification = "2"
