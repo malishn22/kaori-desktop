@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import type { Canvas, Note, Task, Routine, Folder } from 'kaori-core';
+import type { Note, Task, Routine, Folder } from 'kaori-core';
 import { PreviewText } from '../PreviewText';
 import { Underline } from '../Underline';
 import { ChevronIcon } from '../../assets/icons';
@@ -9,17 +9,14 @@ type Props = {
   tasks: Task[];
   routines: Routine[];
   folders: Folder[];
-  canvases: Canvas[];
   onRestoreNote: (id: string) => void | Promise<void>;
   onRestoreTask: (id: string) => void | Promise<void>;
   onRestoreRoutine: (id: string) => void | Promise<void>;
   onRestoreFolder: (id: string) => void | Promise<void>;
-  onRestoreCanvas: (id: string) => void | Promise<void>;
   onBack: () => void;
 };
 
-// Desktop has a fifth category mobile doesn't: canvases are desktop-only for now.
-const PAGES = ['notes', 'tasks', 'routines', 'folders', 'canvas'] as const;
+const PAGES = ['notes', 'tasks', 'routines', 'folders'] as const;
 
 // Ports kaori-app's app/archived.tsx: restore-only (no permanent delete, matches mobile
 // exactly), one category per page via a real horizontally-swiped/scrolled carousel (CSS
@@ -35,12 +32,10 @@ export function ArchivedView({
   tasks,
   routines,
   folders,
-  canvases,
   onRestoreNote,
   onRestoreTask,
   onRestoreRoutine,
   onRestoreFolder,
-  onRestoreCanvas,
   onBack,
 }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -62,7 +57,6 @@ export function ArchivedView({
   const archivedTasks = tasks.filter((t) => t.archived);
   const archivedRoutines = routines.filter((r) => r.archived);
   const archivedFolders = folders.filter((f) => f.archived);
-  const archivedCanvases = canvases.filter((c) => c.archived);
 
   return (
     <div className="flex h-full flex-col bg-bg text-ink">
@@ -141,16 +135,6 @@ export function ArchivedView({
             {archivedFolders.map((f) => (
               <ArchivedRow key={f.id} onRestore={() => onRestoreFolder(f.id)}>
                 <p className="text-sm text-ink">{f.name}</p>
-              </ArchivedRow>
-            ))}
-          </ArchivedGroup>
-        </ArchivedPage>
-
-        <ArchivedPage>
-          <ArchivedGroup label="canvas" empty="no archived canvases">
-            {archivedCanvases.map((c) => (
-              <ArchivedRow key={c.id} onRestore={() => onRestoreCanvas(c.id)}>
-                <p className="text-sm text-ink">{c.title || 'untitled'}</p>
               </ArchivedRow>
             ))}
           </ArchivedGroup>

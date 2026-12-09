@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { Canvas, Task, Routine, Note, Folder } from 'kaori-core';
+import type { Task, Routine, Note, Folder } from 'kaori-core';
 import { TONE_OPTIONS, ACCENT_OPTIONS, getColors } from 'kaori-core';
 import { getVersion } from '@tauri-apps/api/app';
 import type { useSettings } from '../../hooks/useSettings';
@@ -21,12 +21,10 @@ type Props = Pick<ReturnType<typeof useSettings>, 'settings' | 'updateSettings'>
     routines: Routine[];
     notes: Note[];
     folders: Folder[];
-    canvases: Canvas[];
     archiveNote: (id: string, archived: boolean) => void | Promise<void>;
     archiveTask: (id: string, archived: boolean) => void | Promise<void>;
     archiveRoutine: (id: string, archived: boolean) => void | Promise<void>;
     archiveFolder: (id: string, archived: boolean) => void | Promise<void>;
-    archiveCanvas: (id: string, archived: boolean) => void | Promise<void>;
   };
 
 function accentDot(accent: (typeof ACCENT_OPTIONS)[number]['value']): string {
@@ -55,12 +53,10 @@ export function SettingsSection({
   routines,
   notes,
   folders,
-  canvases,
   archiveNote,
   archiveTask,
   archiveRoutine,
   archiveFolder,
-  archiveCanvas,
 }: Props) {
   const [version, setVersion] = useState('');
   const [view, setView] = useState<'main' | 'archived'>('main');
@@ -90,12 +86,10 @@ export function SettingsSection({
         tasks={tasks}
         routines={routines}
         folders={folders}
-        canvases={canvases}
         onRestoreNote={(id) => archiveNote(id, false)}
         onRestoreTask={(id) => archiveTask(id, false)}
         onRestoreRoutine={(id) => archiveRoutine(id, false)}
         onRestoreFolder={(id) => archiveFolder(id, false)}
-        onRestoreCanvas={(id) => archiveCanvas(id, false)}
         onBack={() => setView('main')}
       />
     );
@@ -105,8 +99,7 @@ export function SettingsSection({
     notes.filter((n) => n.archived).length +
     tasks.filter((t) => t.archived).length +
     routines.filter((r) => r.archived).length +
-    folders.filter((f) => f.archived).length +
-    canvases.filter((c) => c.archived).length;
+    folders.filter((f) => f.archived).length;
 
   const activeNotes = notes.filter((n) => !n.archived);
   const activeTasks = tasks.filter((t) => !t.archived);

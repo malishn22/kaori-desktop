@@ -85,17 +85,10 @@ const ADD_PROFILE_COLUMNS: &str = "
     ALTER TABLE settings ADD COLUMN initial TEXT NOT NULL DEFAULT 'm';
 ";
 
-// One table holds both the list metadata and the drawing itself, read by two separate
-// TS paths: sqliteCanvasAdapter selects the metadata columns only (so listing canvases
-// never parses a stroke), sqliteCanvasSceneStore reads/writes `scene` alone. Splitting
-// elements into their own rows table would buy nothing — no query ever wants part of a
-// scene, they always load whole.
-//
-// Every column the feature plausibly needs is created up front, since migrations here
-// are additive-only. Forward compatibility for the drawing itself comes from the
-// `version` field *inside* the scene JSON (upcast on read by kaori-core's parseScene),
-// not from SQL — `schema_version` mirrors it purely so a future migration can find old
-// rows without parsing every blob.
+// RETIRED FEATURE — the canvas UI was removed, but migrations 5 and 6 below must stay: the
+// sql plugin records every applied version and refuses to start when an installed database
+// has a version the app no longer ships. The tables are simply left unused (and the saved
+// drawings in them are recoverable).
 const CREATE_CANVASES_TABLE: &str = "
     CREATE TABLE IF NOT EXISTS canvases (
         id TEXT PRIMARY KEY,

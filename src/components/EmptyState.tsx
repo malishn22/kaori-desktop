@@ -1,5 +1,5 @@
 type Props = {
-  variant: 'notes' | 'tasks' | 'routines' | 'folders' | 'canvas';
+  variant: 'notes' | 'tasks' | 'routines' | 'folders';
 };
 
 const NOTE_LINES = [0.6, 0.85, 0.4, 0.7, 0.55];
@@ -10,7 +10,6 @@ const VARIANT_LABEL: Record<Props['variant'], string> = {
   tasks: 'tasks',
   routines: 'routines',
   folders: 'folders',
-  canvas: 'canvas',
 };
 
 // Ported from kaori-app's src/components/ui/layout/EmptyState.tsx — an illustrated
@@ -22,9 +21,7 @@ const VARIANT_LABEL: Record<Props['variant'], string> = {
 // `folders` has no mobile reference (mobile has no folders empty-state illustration) —
 // reuses the plain-line style since a folder isn't a checkable item like a task/routine.
 export function EmptyState({ variant }: Props) {
-  // `canvas` joins the plain-line group for the same reason `folders` does — a drawing
-  // isn't a checkable item, so the checkbox-row illustration would misdescribe it.
-  const useLines = variant === 'notes' || variant === 'folders' || variant === 'canvas';
+  const useLines = variant === 'notes' || variant === 'folders';
   const lines = useLines ? NOTE_LINES : TASK_LINES;
 
   return (
