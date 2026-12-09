@@ -57,10 +57,12 @@ export type Settings = { name: string; tone: Tone; accent: Accent; reminders: bo
 
 export type ImportReport = {
   collections: number;
+  notes: number;
   tasks: number;
+  bullets: number;
   habits: number;
   habitTicks: number;
-  notesWaiting: number;
+  archivedSkipped: number;
   skipped: number;
   name: string | null;
   dryRun: boolean;
@@ -71,8 +73,8 @@ export const api = {
   updateSettings: (patch: Partial<Settings>) => invoke<Settings>('update_settings', { patch }),
   setReminder: (id: string, at: string | null) => invoke<Entry>('set_reminder', { id, at }),
   upcomingReminders: () => invoke<Entry[]>('upcoming_reminders'),
-  importOldApp: (raw: string, dryRun: boolean) =>
-    invoke<ImportReport>('import_old_app', { raw, dryRun }),
+  importOldApp: (raw: string, dryRun: boolean, includeArchived: boolean) =>
+    invoke<ImportReport>('import_old_app', { raw, dryRun, includeArchived }),
   platform: () => invoke<string>('platform'),
   day: (date: string) => invoke<Entry[]>('day', { date }),
   place: (place: Place) => invoke<Entry[]>('place', { place }),

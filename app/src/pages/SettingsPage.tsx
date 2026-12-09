@@ -120,20 +120,22 @@ export function SettingsPage({ back }: { back: () => void }) {
 }
 
 // Paste (or pick) the JSON from the old app's "export data", preview what it would do, then
-// import. Notes are held back until their conversion is designed.
+// import. Archived items are left out unless asked for; importing again later adds them
+// without duplicating anything.
 function ImportSection() {
   const [raw, setRaw] = useState('');
   const [preview, setPreview] = useState<ImportReport | null>(null);
   const [done, setDone] = useState<ImportReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [includeArchived, setIncludeArchived] = useState(false);
   const { refresh } = useCollections();
 
   async function go(dryRun: boolean) {
     setBusy(true);
     setError(null);
     try {
-      const report = await api.importOldApp(raw, dryRun);
+      const report = await api.importOldApp(raw, dryRun, includeArchived);
       if (dryRun) {
         setPreview(report);
       } else {
@@ -200,6 +202,18 @@ function ImportSection() {
         >
           import
         </button>
+        <label className="flex items-center gap-2 text-xs text-ink3">
+          <input
+            type="checkbox"
+            checked={includeArchived}
+            onChange={(e) => {
+              setIncludeArchived(e.target.checked);
+              setPreview(null);
+            }}
+            className="accent-[var(--color-amber)]"
+          />
+          include archived items
+        </label>
       </div>
       {error && <p className="mt-2 text-xs text-red-300">{error}</p>}
       {(preview ?? done) && <Report report={(preview ?? done)!} />}
@@ -209,8 +223,9 @@ function ImportSection() {
 
 function Report({ report }: { report: ImportReport }) {
   const lines = [
-    [report.collections, 'collection', 'from folders (and one "routines" habit tracker)'],
+    [report.notes, 'note', 'converted into bullets'],
     [report.tasks, 'task', 'as task bullets'],
+    [report.collections, 'collection', 'from folders (and one "routines" habit tracker)'],
     [report.habits, 'habit', `from routines, with ${report.habitTicks} ticked days`],
   ] as const;
   return (
@@ -229,10 +244,13 @@ function Report({ report }: { report: ImportReport }) {
         {report.skipped > 0 && (
           <li className="text-ink4">{report.skipped} already imported earlier, skipped</li>
         )}
-        <li className="text-amber">
-          {report.notesWaiting} note{report.notesWaiting === 1 ? '' : 's'} kept, not converted yet
-          <span className="text-ink4"> — their bullet rules get designed together first</span>
-        </li>
+        <li className="text-ink4">{report.bullets} bullets in all from notes and task lists</li>
+        {report.archivedSkipped > 0 && (
+          <li className="text-ink4">
+            {report.archivedSkipped} archived item{report.archivedSkipped === 1 ? '' : 's'} left
+            out
+          </li>
+        )}
       </ul>
     </div>
   );

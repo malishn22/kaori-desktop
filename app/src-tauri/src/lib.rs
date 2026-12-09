@@ -199,8 +199,15 @@ fn upcoming_reminders(db: tauri::State<Db>) -> CmdResult<Vec<Entry>> {
 
 /// Import the old Kaori app's export. Dates convert in this device's time zone.
 #[tauri::command]
-fn import_old_app(db: tauri::State<Db>, raw: String, dry_run: bool) -> CmdResult<ImportReport> {
-    with(&db, |j| j.import_old_app(&raw, dry_run, &Local))
+fn import_old_app(
+    db: tauri::State<Db>,
+    raw: String,
+    dry_run: bool,
+    include_archived: bool,
+) -> CmdResult<ImportReport> {
+    with(&db, |j| {
+        j.import_old_app(&raw, dry_run, include_archived, &Local)
+    })
 }
 
 /// The OS this is running on ("windows", "macos", "android", …): the UI schedules reminders

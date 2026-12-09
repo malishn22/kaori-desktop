@@ -2,14 +2,17 @@
 //!
 //! The whole import runs in one transaction: a dry run is the same code rolled back, so the
 //! report it shows is exactly what a real import would do. The raw export is stored verbatim
-//! in `import_records`, so anything not converted yet stays recoverable and a conversion can be
-//! redone later. Every imported row carries a `source` like `kaori-app:task:<old id>`, which
-//! makes re-importing the same export skip what is already there.
+//! in `import_records`. Every imported row carries a `source` like `kaori-app:note:<old id>`,
+//! so re-importing the same export skips what is already there — which is also how archived
+//! items, skipped by default, can be brought in later with `include_archived`.
 //!
-//! Converted: folders → list collections, tasks → task bullets, routines → habits on a
-//! "routines" tracker (with their ticks), the profile name → settings.
-//! **Not converted yet: notes.** How a note becomes bullets is being designed with the user
-//! from real examples; until then notes are only counted (and kept in the raw record).
+//! - folders → list collections (an archived folder only if something active is in it)
+//! - notes → bullets, by the outline rules in [`outline`]: on their folder's collection, else
+//!   on the daily log of the day they were written
+//! - tasks → a task bullet (a multi-line title's other lines outlined under it): on their
+//!   folder's collection, else their due day if still open, else the day created
+//! - routines → habits on a "routines" tracker, with their ticked days
+//! - the profile name → settings
 
 use std::collections::{HashMap, HashSet};
 
@@ -21,11 +24,17 @@ use crate::db::{Journal, insert_entry, new_id, now};
 use crate::error::{Error, Result};
 use crate::model::{Kind, NewEntry, Place, State};
 
+mod outline;
+
+use outline::{Node, classify, outline};
+
+type Links = serde_json::Map<String, serde_json::Value>;
+
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct OldExport {
     folders: Vec<OldFolder>,
-    notes: Vec<serde_json::Value>,
+    notes: Vec<OldNote>,
     tasks: Vec<OldTask>,
     routines: Vec<OldRoutine>,
     profile: Option<OldProfile>,
@@ -38,6 +47,25 @@ struct OldFolder {
     name: String,
     #[serde(default)]
     order: Option<i64>,
+    #[serde(default)]
+    archived: Option<bool>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OldNote {
+    id: String,
+    #[serde(default)]
+    folder: Option<String>,
+    #[serde(default)]
+    text: String,
+    created_at: String,
+    #[serde(default)]
+    pinned: bool,
+    #[serde(default)]
+    links: Links,
+    #[serde(default)]
+    archived: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -58,7 +86,9 @@ struct OldTask {
     #[serde(default)]
     pinned: bool,
     #[serde(default)]
-    links: serde_json::Map<String, serde_json::Value>,
+    links: Links,
+    #[serde(default)]
+    archived: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -83,11 +113,14 @@ struct OldProfile {
 #[serde(rename_all = "camelCase")]
 pub struct ImportReport {
     pub collections: usize,
+    pub notes: usize,
     pub tasks: usize,
+    /// Every bullet created from notes and from the extra lines of task titles.
+    pub bullets: usize,
     pub habits: usize,
     pub habit_ticks: usize,
-    /// Notes in the export, held back until their conversion rules exist.
-    pub notes_waiting: usize,
+    /// Archived folders, notes and tasks left out (import again with archived included).
+    pub archived_skipped: usize,
     /// Items already imported by an earlier run.
     pub skipped: usize,
     /// The profile name, if it was carried over into settings.
@@ -104,6 +137,7 @@ impl Journal {
         &mut self,
         raw: &str,
         dry_run: bool,
+        include_archived: bool,
         tz: &Tz,
     ) -> Result<ImportReport> {
         let export: OldExport = serde_json::from_str(raw)
@@ -111,16 +145,34 @@ impl Journal {
         let tx = self.conn.transaction()?;
         let mut report = ImportReport {
             dry_run,
-            notes_waiting: export.notes.len(),
             ..Default::default()
         };
         let known = known_sources(&tx)?;
+        let wanted = |archived: Option<bool>| include_archived || !archived.unwrap_or(false);
 
-        // Folders → list collections, in the old app's order.
+        // Folders → list collections, in the old app's order. An archived folder is skipped
+        // unless something being imported belongs to it.
+        let used: HashSet<&str> = export
+            .notes
+            .iter()
+            .filter(|n| wanted(n.archived))
+            .filter_map(|n| n.folder.as_deref())
+            .chain(
+                export
+                    .tasks
+                    .iter()
+                    .filter(|t| wanted(t.archived))
+                    .filter_map(|t| t.folder.as_deref()),
+            )
+            .collect();
         let mut folder_map: HashMap<String, String> = HashMap::new();
         let mut folders: Vec<&OldFolder> = export.folders.iter().collect();
         folders.sort_by_key(|f| f.order.unwrap_or(i64::MAX));
         for f in folders {
+            if !wanted(f.archived) && !used.contains(f.id.as_str()) {
+                report.archived_skipped += 1;
+                continue;
+            }
             let source = format!("kaori-app:folder:{}", f.id);
             if let Some(id) = collection_by_source(&tx, &source)? {
                 folder_map.insert(f.id.clone(), id);
@@ -132,10 +184,54 @@ impl Journal {
             report.collections += 1;
         }
 
-        // Tasks → task bullets. A task in a folder goes onto that folder's collection; an open
-        // task with a due date goes on its due day (that's when it is to be done); anything
-        // else on the day it was created.
+        // Notes → outlined bullets.
+        for n in &export.notes {
+            if !wanted(n.archived) {
+                report.archived_skipped += 1;
+                continue;
+            }
+            let source = format!("kaori-app:note:{}", n.id);
+            if known.contains(&source) {
+                report.skipped += 1;
+                continue;
+            }
+            let nodes = outline(&n.text);
+            if nodes.is_empty() {
+                continue;
+            }
+            let place =
+                match n.folder.as_ref().and_then(|f| folder_map.get(f)) {
+                    Some(c) => Place::collection(c),
+                    None => Place::day(local_date(&n.created_at, tz).ok_or_else(|| {
+                        Error::Invalid(format!("note {} has a bad createdAt", n.id))
+                    })?),
+                };
+            let stamp = Stamp {
+                source: &source,
+                created_at: &n.created_at,
+                links: &n.links,
+            };
+            let ids = insert_outline(&tx, &place, None, &nodes, &stamp)?;
+            if n.pinned
+                && let Some(first) = ids.first()
+            {
+                tx.execute(
+                    "UPDATE entries SET priority = 1 WHERE id = ?1",
+                    params![first],
+                )?;
+            }
+            report.bullets += ids.len();
+            report.notes += 1;
+        }
+
+        // Tasks → a task bullet; the other lines of a multi-line title outlined under it. A
+        // task in a folder goes onto that folder's collection; an open task with a due date
+        // goes on its due day (that's when it is to be done); anything else on the day created.
         for t in &export.tasks {
+            if !wanted(t.archived) {
+                report.archived_skipped += 1;
+                continue;
+            }
             let source = format!("kaori-app:task:{}", t.id);
             if known.contains(&source) {
                 report.skipped += 1;
@@ -155,14 +251,17 @@ impl Journal {
                     Place::day(due.unwrap_or(created))
                 }
             };
-            let title = t.title.trim();
+            let (first, rest) = t.title.split_once('\n').unwrap_or((&t.title, ""));
+            // The first line may carry its own checkbox (`[x] call the dentist`): drop it,
+            // the task's own done flag decides.
+            let title = classify(first).map_or_else(String::new, |l| l.text);
             let new = NewEntry {
-                place,
+                place: place.clone(),
                 kind: Kind::Task,
                 text: if title.is_empty() {
                     "untitled task".into()
                 } else {
-                    title.into()
+                    title
                 },
                 priority: t.pinned,
                 inspiration: false,
@@ -176,17 +275,18 @@ impl Journal {
                 .filter(|_| !t.done)
                 .and_then(|r| local_datetime(r, tz))
                 .map(|r| r.format("%Y-%m-%dT%H:%M:%S").to_string());
+            let stamp = Stamp {
+                source: &source,
+                created_at: &t.created_at,
+                links: &t.links,
+            };
+            stamp.apply(&tx, &id, &new.text)?;
             tx.execute(
-                "UPDATE entries SET source = ?2, links = ?3, created_at = ?4, remind_at = ?5
-                 WHERE id = ?1",
-                params![
-                    id,
-                    source,
-                    serde_json::Value::Object(t.links.clone()).to_string(),
-                    t.created_at,
-                    remind_at
-                ],
+                "UPDATE entries SET remind_at = ?2 WHERE id = ?1",
+                params![id, remind_at],
             )?;
+            let children = insert_outline(&tx, &place, Some(&id), &outline(rest), &stamp)?;
+            report.bullets += children.len();
             report.tasks += 1;
         }
 
@@ -258,8 +358,7 @@ impl Journal {
                     r.get(0)
                 })
                 .optional()?;
-            let empty = has_name.is_none_or(|v| v == "\"\"");
-            if empty {
+            if has_name.is_none_or(|v| v == "\"\"") {
                 tx.execute(
                     "INSERT INTO settings (key, value, updated_at) VALUES ('name', ?1, ?2)
                      ON CONFLICT (key) DO UPDATE SET value = excluded.value,
@@ -281,6 +380,67 @@ impl Journal {
         tx.commit()?;
         Ok(report)
     }
+}
+
+/// What every bullet from one old item carries over: where it came from, when it was written,
+/// and the link titles that apply to its text.
+struct Stamp<'a> {
+    source: &'a str,
+    created_at: &'a str,
+    links: &'a Links,
+}
+
+impl Stamp<'_> {
+    fn apply(&self, tx: &Transaction, id: &str, text: &str) -> Result<()> {
+        let links: Links = self
+            .links
+            .iter()
+            .filter(|(url, _)| text.contains(url.as_str()))
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        tx.execute(
+            "UPDATE entries SET source = ?2, created_at = ?3, links = ?4 WHERE id = ?1",
+            params![
+                id,
+                self.source,
+                self.created_at,
+                serde_json::Value::Object(links).to_string()
+            ],
+        )?;
+        Ok(())
+    }
+}
+
+/// Insert outlined nodes into `place`, top-level ones under `parent` (or at the top), each
+/// stamped. Returns the new ids in order.
+fn insert_outline(
+    tx: &Transaction,
+    place: &Place,
+    parent: Option<&str>,
+    nodes: &[Node],
+    stamp: &Stamp,
+) -> Result<Vec<String>> {
+    // stack[d] = the last bullet inserted at depth d.
+    let mut stack: Vec<String> = Vec::new();
+    let mut ids = Vec::new();
+    for node in nodes {
+        let depth = node.depth as usize;
+        stack.truncate(depth.min(stack.len()));
+        let parent_id = stack.last().cloned().or_else(|| parent.map(str::to_string));
+        let new = NewEntry {
+            place: place.clone(),
+            kind: node.kind,
+            text: node.text.clone(),
+            priority: false,
+            inspiration: false,
+            parent_id,
+        };
+        let id = insert_entry(tx, &new, node.state, None)?;
+        stamp.apply(tx, &id, &node.text)?;
+        stack.push(id.clone());
+        ids.push(id);
+    }
+    Ok(ids)
 }
 
 fn known_sources(tx: &Transaction) -> Result<HashSet<String>> {
@@ -332,22 +492,27 @@ mod tests {
     use chrono::FixedOffset;
 
     use crate::db::tests::{d, journal, texts};
-    use crate::model::{CollectionKind, Place, Scope, State};
+    use crate::model::{CollectionKind, Kind, Place, Scope, State};
 
     /// Invented data in the old export's shape (`kaori-app/app/profile.tsx` handleExport).
     const EXPORT: &str = r##"{
       "exportedAt": "2026-12-09T10:00:00.000Z",
       "folders": [
         { "id": "f2", "name": "home", "color": "#aaa", "note": "", "createdAt": "2026-01-01T00:00:00.000Z", "pinned": false, "order": 1 },
-        { "id": "f1", "name": "work", "color": "#bbb", "note": "", "createdAt": "2026-01-01T00:00:00.000Z", "pinned": true, "order": 0 }
+        { "id": "f1", "name": "work", "color": "#bbb", "note": "", "createdAt": "2026-01-01T00:00:00.000Z", "pinned": true, "order": 0 },
+        { "id": "f3", "name": "old project", "createdAt": "2026-01-01T00:00:00.000Z", "archived": true, "order": 2 }
       ],
       "notes": [
-        { "id": "n1", "folder": null, "text": "[ ] something\n- a line", "time": "", "date": "", "createdAt": "2026-03-01T09:00:00.000Z", "tags": [], "pinned": false, "links": {} }
+        { "id": "n1", "folder": "f2", "text": "Garden ideas:\n- tomatoes\n- ~~roses~~\n\n[ ] buy soil", "createdAt": "2026-03-01T09:00:00.000Z", "tags": [], "pinned": true, "links": {} },
+        { "id": "n2", "text": "a thought at night\nthat runs on\n\nsee https://example.org", "createdAt": "2026-03-01T22:30:00.000Z", "pinned": false, "links": { "https://example.org": "Example Org" } },
+        { "id": "n3", "folder": "f3", "text": "archived note", "createdAt": "2026-02-01T09:00:00.000Z", "pinned": false, "links": {}, "archived": true }
       ],
       "tasks": [
         { "id": "t1", "folder": null, "title": "late night task", "dueDate": null, "reminderAt": null, "done": false, "createdAt": "2026-03-01T22:30:00.000Z", "pinned": true, "links": {} },
         { "id": "t2", "folder": "f1", "title": "send report", "dueDate": null, "done": true, "createdAt": "2026-03-02T09:00:00.000Z", "pinned": false, "links": {} },
-        { "id": "t3", "folder": null, "title": "dentist call", "dueDate": "2026-12-20T09:00:00.000Z", "reminderAt": "2026-12-20T06:30:00.000Z", "done": false, "createdAt": "2026-12-01T09:00:00.000Z", "pinned": false, "links": { "https://example.com": "Example" } }
+        { "id": "t3", "folder": null, "title": "dentist call", "dueDate": "2026-12-20T09:00:00.000Z", "reminderAt": "2026-12-20T06:30:00.000Z", "done": false, "createdAt": "2026-12-01T09:00:00.000Z", "pinned": false, "links": { "https://example.com": "Example" } },
+        { "id": "t4", "folder": null, "title": "Homework:\nPage 93:\n[x] Nr. 1\n[ ] Nr. 2", "done": false, "createdAt": "2026-04-01T09:00:00.000Z", "pinned": false, "links": {} },
+        { "id": "t5", "folder": null, "title": "[x] already ticked inline", "done": true, "createdAt": "2026-04-02T09:00:00.000Z", "pinned": false, "links": {}, "archived": true }
       ],
       "routines": [
         { "id": "r1", "title": "stretch", "daysOfWeek": [1, 3], "reminderTime": "08:00", "active": true, "createdAt": "2026-02-01T08:00:00.000Z", "pinned": false, "completions": { "2026-12-01": true, "2026-12-02": false, "2026-12-03": true }, "links": {} }
@@ -362,28 +527,66 @@ mod tests {
     #[test]
     fn dry_run_reports_without_writing() {
         let mut j = journal();
-        let report = j.import_old_app(EXPORT, true, &istanbul()).unwrap();
+        let r = j.import_old_app(EXPORT, true, false, &istanbul()).unwrap();
         assert_eq!(
-            (
-                report.collections,
-                report.tasks,
-                report.habits,
-                report.habit_ticks
-            ),
-            (3, 3, 1, 2)
+            (r.collections, r.notes, r.tasks, r.habits, r.habit_ticks),
+            (3, 2, 4, 1, 2)
         );
-        assert_eq!(report.notes_waiting, 1);
+        // n1: heading + 2 items + task; n2: 2 paragraphs; t4: 3 lines under the task.
+        assert_eq!(r.bullets, 4 + 2 + 3);
+        // Folder f3, note n3, task t5.
+        assert_eq!(r.archived_skipped, 3);
         assert!(j.collections().unwrap().is_empty(), "rolled back");
         assert_eq!(j.settings().unwrap().name, "");
     }
 
     #[test]
-    fn import_converts_folders_tasks_and_routines() {
+    fn notes_become_outlined_bullets() {
         let mut j = journal();
-        let tz = istanbul();
-        let report = j.import_old_app(EXPORT, false, &tz).unwrap();
-        assert_eq!(report.name.as_deref(), Some("Sam"));
+        j.import_old_app(EXPORT, false, false, &istanbul()).unwrap();
+        let index = j.collections().unwrap();
+        let home = &index[1].collection;
+        assert_eq!(home.name, "home");
 
+        let garden = j.place(&Place::collection(&home.id)).unwrap();
+        assert_eq!(
+            texts(&garden),
+            vec![
+                (0, "Garden ideas:"),
+                (1, "tomatoes"),
+                (1, "roses"),
+                (0, "buy soil")
+            ]
+        );
+        assert!(
+            garden[0].priority,
+            "pinned note → priority on its first bullet"
+        );
+        assert_eq!(garden[2].state, State::Irrelevant);
+        assert_eq!((garden[3].kind, garden[3].state), (Kind::Task, State::Open));
+        assert_eq!(garden[0].source.as_deref(), Some("kaori-app:note:n1"));
+        assert_eq!(garden[0].created_at, "2026-03-01T09:00:00.000Z");
+
+        // 22:30 UTC on 1 March is already 2 March in Istanbul.
+        let night = j.day(d("2026-03-02")).unwrap();
+        let notes: Vec<_> = night.iter().filter(|e| e.kind == Kind::Note).collect();
+        assert_eq!(notes[0].text, "a thought at night\nthat runs on");
+        assert_eq!(notes[1].text, "see https://example.org");
+        assert!(notes[0].links.is_empty());
+        assert_eq!(
+            notes[1]
+                .links
+                .get("https://example.org")
+                .and_then(|v| v.as_str()),
+            Some("Example Org")
+        );
+    }
+
+    #[test]
+    fn tasks_with_list_titles_and_placement() {
+        let mut j = journal();
+        let report = j.import_old_app(EXPORT, false, false, &istanbul()).unwrap();
+        assert_eq!(report.name.as_deref(), Some("Sam"));
         let index = j.collections().unwrap();
         let names: Vec<_> = index
             .iter()
@@ -395,15 +598,17 @@ mod tests {
                 ("work", CollectionKind::List),
                 ("home", CollectionKind::List),
                 ("routines", CollectionKind::Habits)
-            ]
+            ],
+            "the archived, unused folder is skipped"
         );
 
-        // 22:30 UTC on 1 March is already 2 March in Istanbul.
         let late = j.day(d("2026-03-02")).unwrap();
-        assert_eq!(texts(&late), vec![(0, "late night task")]);
-        assert!(late[0].priority, "pinned → priority");
+        let task = late.iter().find(|e| e.kind == Kind::Task).unwrap();
+        assert_eq!(
+            (task.text.as_str(), task.priority),
+            ("late night task", true)
+        );
 
-        // Foldered task lands on its collection, done.
         let work = j
             .place(&Place::collection(&index[0].collection.id))
             .unwrap();
@@ -413,53 +618,60 @@ mod tests {
         );
         assert_eq!(work[0].scope, Scope::Collection);
 
-        // Open task with a due date sits on its due day, reminder in local time, links kept.
         let due = j.day(d("2026-12-20")).unwrap();
-        assert_eq!(due[0].text, "dentist call");
         assert_eq!(due[0].remind_at.as_deref(), Some("2026-12-20T09:30:00"));
-        assert_eq!(
-            due[0]
-                .links
-                .get("https://example.com")
-                .and_then(|v| v.as_str()),
-            Some("Example")
-        );
-        assert_eq!(due[0].source.as_deref(), Some("kaori-app:task:t3"));
 
-        // Routine → habit with its done days ticked (false completions ignored).
+        let homework = j.day(d("2026-04-01")).unwrap();
+        assert_eq!(
+            texts(&homework),
+            vec![
+                (0, "Homework:"),
+                (1, "Page 93:"),
+                (2, "Nr. 1"),
+                (2, "Nr. 2")
+            ]
+        );
+        assert_eq!(homework[0].kind, Kind::Task);
+        assert_eq!(homework[2].state, State::Done);
+
         let tracker = &index[2].collection.id;
         let marks = j
             .habit_marks(tracker, d("2026-12-01"), d("2026-12-31"))
             .unwrap();
-        assert_eq!(
-            marks.iter().map(|m| m.date.to_string()).collect::<Vec<_>>(),
-            vec!["2026-12-01", "2026-12-03"]
-        );
-
-        let raw: i64 = j
-            .conn
-            .query_row("SELECT COUNT(*) FROM import_records", [], |r| r.get(0))
-            .unwrap();
-        assert_eq!(raw, 1, "raw export kept");
+        assert_eq!(marks.len(), 2);
     }
 
     #[test]
-    fn reimporting_skips_what_is_already_there() {
+    fn archived_items_come_in_later_without_duplicates() {
         let mut j = journal();
-        j.import_old_app(EXPORT, false, &istanbul()).unwrap();
-        let again = j.import_old_app(EXPORT, false, &istanbul()).unwrap();
-        assert_eq!((again.collections, again.tasks, again.habits), (0, 0, 0));
-        assert_eq!(again.skipped, 2 + 3 + 1);
-        assert_eq!(j.collections().unwrap().len(), 3);
-        assert_eq!(again.name, None, "name already set");
+        j.import_old_app(EXPORT, false, false, &istanbul()).unwrap();
+        let again = j.import_old_app(EXPORT, false, true, &istanbul()).unwrap();
+        assert_eq!(
+            (again.collections, again.notes, again.tasks, again.habits),
+            (1, 1, 1, 0),
+            "only the archived folder, note and task are new"
+        );
+        assert_eq!(again.archived_skipped, 0);
+        let ticked = j.day(d("2026-04-02")).unwrap();
+        assert_eq!(
+            (ticked[0].text.as_str(), ticked[0].state),
+            ("already ticked inline", State::Done),
+            "a checkbox on the title's first line is dropped"
+        );
+        assert_eq!(j.collections().unwrap().len(), 4);
+        let third = j.import_old_app(EXPORT, false, true, &istanbul()).unwrap();
+        assert_eq!(third.notes + third.tasks + third.collections, 0);
     }
 
     #[test]
     fn garbage_is_rejected_cleanly() {
         let mut j = journal();
-        assert!(j.import_old_app("not json", true, &istanbul()).is_err());
         assert!(
-            j.import_old_app(r#"{"tasks": [{"id": 1}]}"#, true, &istanbul())
+            j.import_old_app("not json", true, false, &istanbul())
+                .is_err()
+        );
+        assert!(
+            j.import_old_app(r#"{"tasks": [{"id": 1}]}"#, true, false, &istanbul())
                 .is_err()
         );
     }

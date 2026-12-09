@@ -33,11 +33,13 @@ cargo test -p kaori-core
 cd app && npm run typecheck
 ```
 
-## Importing from the old app — not built yet
+## Importing from the old app
 
-Planned as `crates/core/src/import/` (raw export kept verbatim in `import_records`, one
-converter per source type). How old notes become bullets is deliberately undecided: design
-the rules with the user first, using examples of their real notes.
+`crates/core/src/import/`: the raw export is kept verbatim in `import_records`, every imported
+row carries a `kaori-app:<kind>:<old id>` source (re-imports skip what exists), and archived
+items are skipped unless `include_archived`. How notes and multi-line task titles become bullets
+is in `import/outline.rs`; those rules were agreed with the user from their real notes — change
+them only with the user, and add a test per rule.
 
 **The repo is public.** Never commit an export or any real journal content; `.gitignore`
 blocks `*.export.json` and `exports/`. Test fixtures are invented data.

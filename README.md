@@ -27,8 +27,11 @@ is closed.
 
 **Settings** (gear on the index): your name, theme tone and accent, reminders on/off, and the
 import from the old Kaori app — paste or pick its "export data" JSON, preview, then import.
-Folders become collections, tasks become task bullets, routines become habits on a
-"routines" tracker. Notes are kept but not converted yet.
+Folders become collections, notes become bullets (checkbox lines → tasks, a heading with a
+list → the list nested under it, other text → one note per paragraph, struck lines → struck),
+tasks become task bullets, routines become habits on a "routines" tracker. Archived items are
+left out unless you tick "include archived"; importing again later adds them without
+duplicating anything.
 
 Everything is logged with **rapid logging**:
 
