@@ -1,0 +1,42 @@
+import { api, type Entry } from '../api';
+import type { Run, Selection } from '../journal';
+import { ActionBar, type Actions } from './ActionBar';
+import { EntryRow } from './EntryRow';
+
+type Props = {
+  entries: Entry[];
+  sel: Selection;
+  run: Run;
+  actionsFor: (e: Entry) => Actions;
+  /** Optional small label after a bullet's text (e.g. the day it was logged). */
+  meta?: (e: Entry) => string | undefined;
+  /** Render every bullet at top level (for lists gathered from several places). */
+  flat?: boolean;
+};
+
+export function EntryList({ entries, sel, run, actionsFor, meta, flat }: Props) {
+  return (
+    <ul>
+      {entries.map((e) => {
+        const entry = flat ? { ...e, depth: 0 } : e;
+        return (
+          <EntryRow
+            key={e.id}
+            entry={entry}
+            meta={meta?.(e)}
+            selected={sel.selected === e.id}
+            editing={sel.editing === e.id}
+            onSelect={() => sel.select(e.id)}
+            onStartEdit={() => sel.edit(e.id)}
+            onStopEdit={() => sel.edit(null)}
+            onToggle={() => void run(() => api.setState(e.id, e.state === 'done' ? 'open' : 'done'))}
+            onEdit={(text) => void run(() => api.editText(e.id, text))}
+            actions={
+              <ActionBar entry={e} actions={actionsFor(e)} onEdit={() => sel.edit(e.id)} />
+            }
+          />
+        );
+      })}
+    </ul>
+  );
+}

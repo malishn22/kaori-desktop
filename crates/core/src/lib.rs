@@ -11,5 +11,5 @@ mod parse;
 
 pub use db::Journal;
 pub use error::{Error, Result};
-pub use model::{Entry, Kind, NewEntry, State};
+pub use model::{Entry, Kind, NewEntry, Place, Scope, State, month_start};
 pub use parse::{ParsedLine, parse_line};

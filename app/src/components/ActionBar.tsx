@@ -1,17 +1,16 @@
 import { useState } from 'react';
-import type { Entry, Kind } from '../api';
-import { addDays, today } from '../dates';
+import type { Entry, Kind, Place } from '../api';
+import { addDays, addMonths, monthLabel, monthStart, shortLabel, today } from '../dates';
 
 export type Actions = {
   setState: (state: Entry['state']) => void;
   setKind: (kind: Kind) => void;
   togglePriority: () => void;
   toggleInspiration: () => void;
-  migrate: (target: string) => void;
+  migrate: (target: Place) => void;
   indent: () => void;
   outdent: () => void;
   move: (up: boolean) => void;
-  edit: () => void;
   remove: () => void;
 };
 
@@ -52,15 +51,34 @@ function Btn({
   );
 }
 
+function Divider() {
+  return <span className="mx-1 h-4 w-px bg-line2" />;
+}
+
+/** Where a task can be carried to from where it is: always somewhere later. */
+function migrationTargets(entry: Entry) {
+  const t = today();
+  const firstDay = entry.scope === 'day' ? addDays(entry.logDate, 1) : entry.logDate;
+  const quickDay = entry.scope === 'day' ? (entry.logDate < t ? t : firstDay) : firstDay < t ? t : firstDay;
+  const nextMonth = addMonths(entry.logDate, 1);
+  return { t, firstDay, quickDay, nextMonth };
+}
+
 // What can be done to the selected bullet. Shown inline under it — works the same with a
 // mouse and a finger, with no hover-only controls.
-export function ActionBar({ entry, actions }: { entry: Entry; actions: Actions }) {
-  const [picking, setPicking] = useState(false);
-  const t = today();
+export function ActionBar({
+  entry,
+  actions,
+  onEdit,
+}: {
+  entry: Entry;
+  actions: Actions;
+  onEdit: () => void;
+}) {
+  const [picking, setPicking] = useState<'day' | 'month' | null>(null);
   const carried = entry.state === 'migrated' || entry.state === 'scheduled';
   const openTask = entry.kind === 'task' && entry.state === 'open';
-  // Carrying forward always goes to a later day than the bullet's own.
-  const next = entry.logDate < t ? t : addDays(entry.logDate, 1);
+  const { t, firstDay, quickDay, nextMonth } = migrationTargets(entry);
 
   return (
     <div
@@ -82,24 +100,43 @@ export function ActionBar({ entry, actions }: { entry: Entry; actions: Actions }
       )}
       {openTask && (
         <>
-          <Btn onClick={() => actions.migrate(next)}>
-            {'>'} {next === t ? 'to today' : 'tomorrow'}
+          <Divider />
+          <Btn onClick={() => actions.migrate({ scope: 'day', date: quickDay })}>
+            {'>'} {quickDay === t ? 'today' : shortLabel(quickDay)}
           </Btn>
-          {picking ? (
+          <Btn onClick={() => actions.migrate({ scope: 'month', date: nextMonth })}>
+            {'>'} {monthLabel(nextMonth, false)} list
+          </Btn>
+          {picking === 'day' ? (
             <input
               type="date"
-              min={addDays(entry.logDate, 1)}
+              min={firstDay}
               autoFocus
-              onChange={(e) => e.target.value && actions.migrate(e.target.value)}
-              onBlur={() => setPicking(false)}
+              onChange={(e) => e.target.value && actions.migrate({ scope: 'day', date: e.target.value })}
+              onBlur={() => setPicking(null)}
+              className="rounded-md bg-paper2 px-2 py-1 text-xs text-ink outline-none"
+            />
+          ) : picking === 'month' ? (
+            <input
+              type="month"
+              min={nextMonth.slice(0, 7)}
+              autoFocus
+              onChange={(e) =>
+                e.target.value &&
+                actions.migrate({ scope: 'month', date: monthStart(`${e.target.value}-01`) })
+              }
+              onBlur={() => setPicking(null)}
               className="rounded-md bg-paper2 px-2 py-1 text-xs text-ink outline-none"
             />
           ) : (
-            <Btn onClick={() => setPicking(true)}>{'<'} schedule…</Btn>
+            <>
+              <Btn onClick={() => setPicking('day')}>{'<'} on a day…</Btn>
+              <Btn onClick={() => setPicking('month')}>{'<'} in a month…</Btn>
+            </>
           )}
         </>
       )}
-      <span className="mx-1 h-4 w-px bg-line2" />
+      <Divider />
       <Btn active={entry.priority} onClick={actions.togglePriority}>
         * priority
       </Btn>
@@ -112,12 +149,12 @@ export function ActionBar({ entry, actions }: { entry: Entry; actions: Actions }
             {k.label}
           </Btn>
         ))}
-      <span className="mx-1 h-4 w-px bg-line2" />
+      <Divider />
       <Btn onClick={actions.outdent}>⇤</Btn>
       <Btn onClick={actions.indent}>⇥</Btn>
       <Btn onClick={() => actions.move(true)}>↑</Btn>
       <Btn onClick={() => actions.move(false)}>↓</Btn>
-      <Btn onClick={actions.edit}>edit</Btn>
+      <Btn onClick={onEdit}>edit</Btn>
       <Btn danger onClick={actions.remove}>
         delete
       </Btn>

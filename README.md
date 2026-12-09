@@ -5,7 +5,19 @@ rules, its storage — and a Tauri 2 app puts one UI on top of it for every plat
 
 ## The journal
 
-Version 0.1 is the **daily log** with **rapid logging**:
+Three logs, switched from the tab bar:
+
+- **Daily** — one day's bullets. Today also lists open tasks left on earlier days.
+- **Monthly** — a calendar of the month's days with the events logged on each (tap a day to
+  open it), and the month's task list. On the current month, open tasks left on earlier
+  months' lists wait at the top for the monthly migration.
+- **Future** — the months ahead, with what's planned for each: month-level bullets and
+  bullets already pinned to a day.
+
+An open task can be carried to today or a later day, to next month's list, or scheduled on a
+chosen day or month; the original keeps a `>` (moved) or `<` (scheduled ahead) mark.
+
+Everything is logged with **rapid logging**:
 
 | Bullet | Meaning                     | Type it as      |
 | ------ | --------------------------- | --------------- |
@@ -21,8 +33,8 @@ Signifiers go in front: `* ` priority, `! ` inspiration (`* x renew passport`). 
 by two spaces to nest it; pasting several lines logs them all. On a phone, the round bullet
 button next to the input picks the type instead.
 
-Today's page also lists open tasks left on earlier days, so each one gets a decision: carry it
-forward (`>`), schedule it (`<`), finish it, or strike it.
+Open tasks left behind always get a decision: carry them
+forward (`>`), schedule them (`<`), finish them, or strike them.
 
 Keyboard (with a bullet selected): `x` complete · `Tab` / `Shift+Tab` nest / un-nest ·
 `Alt+↑/↓` move · `↑/↓` select · `Enter` edit · `Delete` delete · `Esc` deselect.

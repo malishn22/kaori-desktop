@@ -10,7 +10,17 @@ const KEY: Record<Kind, string> = { task: '', event: 'o ', note: '- ' };
 // picks the kind for phones (tap to cycle); on a keyboard the same keys can be typed inline:
 // `- ` note, `o ` event, `x ` done, `* ` priority, `! ` idea. Pasting several lines logs
 // them all, indentation becoming nesting.
-export function RapidLog({ onLog }: { onLog: (text: string) => Promise<boolean> }) {
+export function RapidLog({
+  onLog,
+  placeholder,
+  extra,
+}: {
+  onLog: (text: string) => Promise<boolean>;
+  /** Where the bullet will go, e.g. "december's tasks". */
+  placeholder?: string;
+  /** A control shown before the input (the future log's month picker). */
+  extra?: React.ReactNode;
+}) {
   const [kind, setKind] = useState<Kind>('task');
   const [text, setText] = useState('');
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -38,6 +48,7 @@ export function RapidLog({ onLog }: { onLog: (text: string) => Promise<boolean> 
 
   return (
     <div className="flex items-end gap-2 border-t border-line bg-bg px-4 py-3">
+      {extra}
       <button
         type="button"
         onClick={() => setKind(ORDER[(ORDER.indexOf(kind) + 1) % ORDER.length])}
@@ -51,7 +62,7 @@ export function RapidLog({ onLog }: { onLog: (text: string) => Promise<boolean> 
         ref={ref}
         rows={1}
         value={text}
-        placeholder={`log a ${kind}…`}
+        placeholder={placeholder ? `${kind} → ${placeholder}` : `log a ${kind}…`}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey) {

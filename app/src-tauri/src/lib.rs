@@ -5,7 +5,7 @@
 use std::sync::Mutex;
 
 use chrono::NaiveDate;
-use kaori_core::{Entry, Journal, Kind, State};
+use kaori_core::{Entry, Journal, Kind, Place, State};
 use tauri::Manager;
 
 /// One connection for the whole app, behind a mutex: SQLite work here is small and quick,
@@ -36,13 +36,33 @@ fn open_tasks_before(db: tauri::State<Db>, date: NaiveDate) -> CmdResult<Vec<Ent
 }
 
 #[tauri::command]
+fn month_tasks(db: tauri::State<Db>, date: NaiveDate) -> CmdResult<Vec<Entry>> {
+    with(&db, |j| j.month_tasks(date))
+}
+
+#[tauri::command]
+fn calendar(db: tauri::State<Db>, date: NaiveDate) -> CmdResult<Vec<Entry>> {
+    with(&db, |j| j.calendar(date))
+}
+
+#[tauri::command]
+fn future(db: tauri::State<Db>, from: NaiveDate) -> CmdResult<Vec<Entry>> {
+    with(&db, |j| j.future(from))
+}
+
+#[tauri::command]
+fn open_month_tasks_before(db: tauri::State<Db>, date: NaiveDate) -> CmdResult<Vec<Entry>> {
+    with(&db, |j| j.open_month_tasks_before(date))
+}
+
+#[tauri::command]
 fn log(
     db: tauri::State<Db>,
-    date: NaiveDate,
+    place: Place,
     text: String,
     parent_id: Option<String>,
 ) -> CmdResult<Vec<Entry>> {
-    with(&db, |j| j.log(date, &text, parent_id.as_deref()))
+    with(&db, |j| j.log(place, &text, parent_id.as_deref()))
 }
 
 #[tauri::command]
@@ -87,12 +107,7 @@ fn reorder(db: tauri::State<Db>, id: String, up: bool) -> CmdResult<Entry> {
 
 /// `today` comes from the UI: the user's local date is the UI's to know, not the core's.
 #[tauri::command]
-fn migrate(
-    db: tauri::State<Db>,
-    id: String,
-    target: NaiveDate,
-    today: NaiveDate,
-) -> CmdResult<Entry> {
+fn migrate(db: tauri::State<Db>, id: String, target: Place, today: NaiveDate) -> CmdResult<Entry> {
     with(&db, |j| j.migrate(&id, target, today))
 }
 
@@ -114,6 +129,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             day,
             open_tasks_before,
+            month_tasks,
+            calendar,
+            future,
+            open_month_tasks_before,
             log,
             edit_text,
             set_kind,

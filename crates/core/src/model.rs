@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
 
 /// What a bullet records. Bullet Journal's three core bullet types.
@@ -75,6 +75,70 @@ impl State {
     }
 }
 
+/// What a bullet's date means: logged on a specific day (daily log), or belonging to a whole
+/// month (the monthly task list, and the future log for months ahead).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Scope {
+    #[default]
+    Day,
+    Month,
+}
+
+impl Scope {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Scope::Day => "day",
+            Scope::Month => "month",
+        }
+    }
+
+    pub(crate) fn parse(s: &str) -> Option<Self> {
+        match s {
+            "day" => Some(Scope::Day),
+            "month" => Some(Scope::Month),
+            _ => None,
+        }
+    }
+}
+
+/// Where in the journal a bullet lives: a day, or a month. A month is always stored as its
+/// first day, so `Place::month` normalises whatever date it is given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Place {
+    pub scope: Scope,
+    pub date: NaiveDate,
+}
+
+impl Place {
+    pub fn day(date: NaiveDate) -> Self {
+        Self {
+            scope: Scope::Day,
+            date,
+        }
+    }
+
+    pub fn month(date: NaiveDate) -> Self {
+        Self {
+            scope: Scope::Month,
+            date: month_start(date),
+        }
+    }
+
+    /// The same place with a month's date normalised to its first day.
+    pub fn normalized(self) -> Self {
+        match self.scope {
+            Scope::Day => self,
+            Scope::Month => Self::month(self.date),
+        }
+    }
+}
+
+pub fn month_start(date: NaiveDate) -> NaiveDate {
+    date.with_day(1).expect("day 1 exists in every month")
+}
+
 /// One bullet in the journal.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -87,7 +151,8 @@ pub struct Entry {
     pub priority: bool,
     /// `!` signifier.
     pub inspiration: bool,
-    /// The day this bullet was logged on.
+    pub scope: Scope,
+    /// The day this bullet was logged on; for a month-scoped bullet, the month's first day.
     pub log_date: NaiveDate,
     pub parent_id: Option<String>,
     pub position: i64,
@@ -108,6 +173,8 @@ pub struct Entry {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NewEntry {
+    #[serde(default)]
+    pub scope: Scope,
     pub log_date: NaiveDate,
     pub kind: Kind,
     pub text: String,
@@ -115,7 +182,7 @@ pub struct NewEntry {
     pub priority: bool,
     #[serde(default)]
     pub inspiration: bool,
-    /// Nest under this bullet (it must be on the same day).
+    /// Nest under this bullet (it must be in the same place).
     #[serde(default)]
     pub parent_id: Option<String>,
 }
