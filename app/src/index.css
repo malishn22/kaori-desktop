@@ -71,18 +71,19 @@ body {
   display: none;
 }
 
-/* Page content, header and bottom-bar contents share one centred column; the bars themselves
-   span the window. */
+/* Page content, header and bottom-bar contents share the same horizontal padding, so they
+   line up; everything uses the full window width, with more breathing room on big screens. */
 .column {
-  margin-inline: auto;
   width: 100%;
-  max-width: 48rem;
 }
-
-/* Large windows get a wider column (text steps up via xl: sizes in the components). */
-@media (min-width: 1280px) {
+@media (min-width: 1024px) {
   .column {
-    max-width: 56rem;
+    padding-inline: 1.5rem;
+  }
+}
+@media (min-width: 1600px) {
+  .column {
+    padding-inline: 3rem;
   }
 }
 

@@ -65,7 +65,7 @@ export function FuturePage() {
       <PageHeader title="Future log" />
       <main className="flex-1 overflow-y-auto">
         <div className="column px-3 pb-4">
-          <div className="grid gap-x-8 md:grid-cols-2">
+          <div className="grid gap-x-8 md:grid-cols-2 xl:grid-cols-3">
             {months.map((m) => {
               const items = byMonth.get(m) ?? [];
               return (
