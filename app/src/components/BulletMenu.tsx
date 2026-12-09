@@ -73,7 +73,7 @@ export function BulletMenu({
   return (
     <Menu at={at} title={entry.text} onClose={onClose}>
       {entry.kind === 'task' && !carried && entry.state !== 'irrelevant' && (
-        <MenuItem onClick={run(() => actions.setState(entry.state === 'done' ? 'open' : 'done'))} hint="x">
+        <MenuItem onClick={run(() => actions.setState(entry.state === 'done' ? 'open' : 'done'))}>
           {entry.state === 'done' ? 'Reopen' : 'Mark done'}
         </MenuItem>
       )}

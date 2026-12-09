@@ -31,7 +31,7 @@ export function BottomBar({ page, onChange }: { page: Page; onChange: (p: Page) 
               type="button"
               onClick={() => onChange(t.page)}
               aria-current={t.page === page ? 'page' : undefined}
-              className={`rounded-md px-2.5 py-1.5 text-[13px] xl:text-[14px] ${
+              className={`flex-1 rounded-md py-1.5 text-center text-[13px] xl:text-[14px] ${
                 t.page === page ? 'text-ink' : 'text-ink4 hover:text-ink3'
               }`}
             >
@@ -43,7 +43,7 @@ export function BottomBar({ page, onChange }: { page: Page; onChange: (p: Page) 
               type="button"
               aria-label="add"
               onClick={() => setOpen(true)}
-              className="ml-auto flex size-9 items-center justify-center rounded-full bg-accent text-xl leading-none text-on-accent active:opacity-80"
+              className="ml-2 flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-xl leading-none text-on-accent active:opacity-80"
             >
               +
             </button>
