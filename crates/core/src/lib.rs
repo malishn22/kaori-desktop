@@ -4,6 +4,7 @@
 //! rules for changing it. The app shells (Tauri today) are thin layers that call into
 //! [`Journal`] and render what it returns, so the same behaviour holds on every platform.
 
+mod collections;
 mod db;
 mod error;
 mod model;
@@ -11,5 +12,8 @@ mod parse;
 
 pub use db::Journal;
 pub use error::{Error, Result};
-pub use model::{Entry, Kind, NewEntry, Place, Scope, State, month_start};
+pub use model::{
+    Collection, CollectionKind, CollectionSummary, Entry, HabitMark, Kind, NewEntry, Place, Scope,
+    State, month_start,
+};
 pub use parse::{ParsedLine, parse_line};

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Entry, Kind, Place } from '../api';
 import { addDays, addMonths, monthLabel, monthStart, shortLabel, today } from '../dates';
+import { useCollections } from '../collections';
 
 export type Actions = {
   setState: (state: Entry['state']) => void;
@@ -55,13 +56,16 @@ function Divider() {
   return <span className="mx-1 h-4 w-px bg-line2" />;
 }
 
-/** Where a task can be carried to from where it is: always somewhere later. */
+/** Where a task can be carried to from where it is: always somewhere later. A collection's
+ * bullets were never dated, so from a collection any day works. */
 function migrationTargets(entry: Entry) {
   const t = today();
+  if (entry.scope === 'collection') {
+    return { t, firstDay: undefined, quickDay: t, nextMonth: addMonths(t, 1) };
+  }
   const firstDay = entry.scope === 'day' ? addDays(entry.logDate, 1) : entry.logDate;
-  const quickDay = entry.scope === 'day' ? (entry.logDate < t ? t : firstDay) : firstDay < t ? t : firstDay;
-  const nextMonth = addMonths(entry.logDate, 1);
-  return { t, firstDay, quickDay, nextMonth };
+  const quickDay = firstDay < t || entry.logDate < t ? t : firstDay;
+  return { t, firstDay, quickDay, nextMonth: addMonths(entry.logDate, 1) };
 }
 
 // What can be done to the selected bullet. Shown inline under it — works the same with a
@@ -75,7 +79,11 @@ export function ActionBar({
   actions: Actions;
   onEdit: () => void;
 }) {
-  const [picking, setPicking] = useState<'day' | 'month' | null>(null);
+  const [picking, setPicking] = useState<'day' | 'month' | 'collection' | null>(null);
+  const { collections } = useCollections();
+  const targets = collections.filter(
+    (c) => c.kind === 'list' && !(entry.scope === 'collection' && entry.collectionId === c.id),
+  );
   const carried = entry.state === 'migrated' || entry.state === 'scheduled';
   const openTask = entry.kind === 'task' && entry.state === 'open';
   const { t, firstDay, quickDay, nextMonth } = migrationTargets(entry);
@@ -128,10 +136,32 @@ export function ActionBar({
               onBlur={() => setPicking(null)}
               className="rounded-md bg-paper2 px-2 py-1 text-xs text-ink outline-none"
             />
+          ) : picking === 'collection' ? (
+            <select
+              autoFocus
+              defaultValue=""
+              onChange={(e) =>
+                e.target.value && actions.migrate({ scope: 'collection', id: e.target.value })
+              }
+              onBlur={() => setPicking(null)}
+              className="rounded-md bg-paper2 px-2 py-1 text-xs text-ink outline-none"
+            >
+              <option value="" disabled>
+                to which collection?
+              </option>
+              {targets.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
           ) : (
             <>
               <Btn onClick={() => setPicking('day')}>{'<'} on a day…</Btn>
               <Btn onClick={() => setPicking('month')}>{'<'} in a month…</Btn>
+              {targets.length > 0 && (
+                <Btn onClick={() => setPicking('collection')}>{'>'} collection…</Btn>
+              )}
             </>
           )}
         </>

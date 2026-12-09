@@ -5,7 +5,7 @@ rules, its storage — and a Tauri 2 app puts one UI on top of it for every plat
 
 ## The journal
 
-Three logs, switched from the tab bar:
+Three logs and an index, switched from the tab bar:
 
 - **Daily** — one day's bullets. Today also lists open tasks left on earlier days.
 - **Monthly** — a calendar of the month's days with the events logged on each (tap a day to
@@ -13,9 +13,13 @@ Three logs, switched from the tab bar:
   months' lists wait at the top for the monthly migration.
 - **Future** — the months ahead, with what's planned for each: month-level bullets and
   bullets already pinned to a day.
+- **Index** — your collections: pages of their own for projects and lists (ordinary
+  bullets, nested and migrated like any log), and habit trackers (a month grid of habits ×
+  days; tap a square to tick it).
 
 An open task can be carried to today or a later day, to next month's list, or scheduled on a
-chosen day or month; the original keeps a `>` (moved) or `<` (scheduled ahead) mark.
+chosen day or month, or moved onto a collection; the original keeps a `>` (moved) or `<`
+(scheduled ahead) mark. A dated bullet that came from a collection shows its name.
 
 Everything is logged with **rapid logging**:
 

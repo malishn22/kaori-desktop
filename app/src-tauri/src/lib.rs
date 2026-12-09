@@ -5,7 +5,9 @@
 use std::sync::Mutex;
 
 use chrono::NaiveDate;
-use kaori_core::{Entry, Journal, Kind, Place, State};
+use kaori_core::{
+    Collection, CollectionKind, CollectionSummary, Entry, HabitMark, Journal, Kind, Place, State,
+};
 use tauri::Manager;
 
 /// One connection for the whole app, behind a mutex: SQLite work here is small and quick,
@@ -33,6 +35,60 @@ fn day(db: tauri::State<Db>, date: NaiveDate) -> CmdResult<Vec<Entry>> {
 #[tauri::command]
 fn open_tasks_before(db: tauri::State<Db>, date: NaiveDate) -> CmdResult<Vec<Entry>> {
     with(&db, |j| j.open_tasks_before(date))
+}
+
+#[tauri::command]
+fn place(db: tauri::State<Db>, place: Place) -> CmdResult<Vec<Entry>> {
+    with(&db, |j| j.place(&place))
+}
+
+#[tauri::command]
+fn collections(db: tauri::State<Db>) -> CmdResult<Vec<CollectionSummary>> {
+    with(&db, |j| j.collections())
+}
+
+#[tauri::command]
+fn collection(db: tauri::State<Db>, id: String) -> CmdResult<Collection> {
+    with(&db, |j| j.collection(&id))
+}
+
+#[tauri::command]
+fn create_collection(
+    db: tauri::State<Db>,
+    name: String,
+    kind: CollectionKind,
+) -> CmdResult<Collection> {
+    with(&db, |j| j.create_collection(&name, kind))
+}
+
+#[tauri::command]
+fn rename_collection(db: tauri::State<Db>, id: String, name: String) -> CmdResult<Collection> {
+    with(&db, |j| j.rename_collection(&id, &name))
+}
+
+#[tauri::command]
+fn delete_collection(db: tauri::State<Db>, id: String) -> CmdResult<()> {
+    with(&db, |j| j.delete_collection(&id))
+}
+
+#[tauri::command]
+fn move_collection(db: tauri::State<Db>, id: String, up: bool) -> CmdResult<()> {
+    with(&db, |j| j.move_collection(&id, up))
+}
+
+#[tauri::command]
+fn habit_marks(
+    db: tauri::State<Db>,
+    collection_id: String,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> CmdResult<Vec<HabitMark>> {
+    with(&db, |j| j.habit_marks(&collection_id, from, to))
+}
+
+#[tauri::command]
+fn toggle_habit(db: tauri::State<Db>, entry_id: String, date: NaiveDate) -> CmdResult<bool> {
+    with(&db, |j| j.toggle_habit(&entry_id, date))
 }
 
 #[tauri::command]
@@ -128,6 +184,15 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             day,
+            place,
+            collections,
+            collection,
+            create_collection,
+            rename_collection,
+            delete_collection,
+            move_collection,
+            habit_marks,
+            toggle_habit,
             open_tasks_before,
             month_tasks,
             calendar,

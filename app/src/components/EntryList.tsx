@@ -1,5 +1,6 @@
 import { api, type Entry } from '../api';
 import type { Run, Selection } from '../journal';
+import { useCollections } from '../collections';
 import { ActionBar, type Actions } from './ActionBar';
 import { EntryRow } from './EntryRow';
 
@@ -15,6 +16,10 @@ type Props = {
 };
 
 export function EntryList({ entries, sel, run, actionsFor, meta, flat }: Props) {
+  const { byId } = useCollections();
+  // A dated bullet that belongs to a collection shows the collection's name.
+  const label = (e: Entry) =>
+    e.scope !== 'collection' && e.collectionId ? byId.get(e.collectionId)?.name : undefined;
   return (
     <ul>
       {entries.map((e) => {
@@ -23,7 +28,7 @@ export function EntryList({ entries, sel, run, actionsFor, meta, flat }: Props) 
           <EntryRow
             key={e.id}
             entry={entry}
-            meta={meta?.(e)}
+            meta={[meta?.(e), label(e)].filter(Boolean).join(' · ') || undefined}
             selected={sel.selected === e.id}
             editing={sel.editing === e.id}
             onSelect={() => sel.select(e.id)}

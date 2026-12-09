@@ -20,7 +20,7 @@ pub enum State {
     Open,
     /// `×` the task is finished.
     Done,
-    /// `>` the task was carried forward to a later day; an open copy lives there.
+    /// `>` the task was carried forward; an open copy lives where it went.
     Migrated,
     /// `<` the task was scheduled for a future date; an open copy lives there.
     Scheduled,
@@ -75,14 +75,16 @@ impl State {
     }
 }
 
-/// What a bullet's date means: logged on a specific day (daily log), or belonging to a whole
-/// month (the monthly task list, and the future log for months ahead).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+/// Which kind of page a bullet lives on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Scope {
-    #[default]
+    /// A daily log.
     Day,
+    /// A month's task list (also what the future log shows for months ahead).
     Month,
+    /// A collection: a named page of its own (a project, a list, a habit tracker).
+    Collection,
 }
 
 impl Scope {
@@ -90,6 +92,7 @@ impl Scope {
         match self {
             Scope::Day => "day",
             Scope::Month => "month",
+            Scope::Collection => "collection",
         }
     }
 
@@ -97,40 +100,51 @@ impl Scope {
         match s {
             "day" => Some(Scope::Day),
             "month" => Some(Scope::Month),
+            "collection" => Some(Scope::Collection),
             _ => None,
         }
     }
 }
 
-/// Where in the journal a bullet lives: a day, or a month. A month is always stored as its
-/// first day, so `Place::month` normalises whatever date it is given.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Place {
-    pub scope: Scope,
-    pub date: NaiveDate,
+/// Where in the journal a bullet lives. On the wire: `{"scope": "day", "date": "2026-12-09"}`,
+/// `{"scope": "month", "date": "2026-12-01"}`, or `{"scope": "collection", "id": "…"}`.
+/// A month is always stored as its first day; [`Place::normalized`] takes care of that.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "scope", rename_all = "lowercase")]
+pub enum Place {
+    Day { date: NaiveDate },
+    Month { date: NaiveDate },
+    Collection { id: String },
 }
 
 impl Place {
     pub fn day(date: NaiveDate) -> Self {
-        Self {
-            scope: Scope::Day,
-            date,
-        }
+        Place::Day { date }
     }
 
     pub fn month(date: NaiveDate) -> Self {
-        Self {
-            scope: Scope::Month,
+        Place::Month {
             date: month_start(date),
+        }
+    }
+
+    pub fn collection(id: impl Into<String>) -> Self {
+        Place::Collection { id: id.into() }
+    }
+
+    pub fn scope(&self) -> Scope {
+        match self {
+            Place::Day { .. } => Scope::Day,
+            Place::Month { .. } => Scope::Month,
+            Place::Collection { .. } => Scope::Collection,
         }
     }
 
     /// The same place with a month's date normalised to its first day.
     pub fn normalized(self) -> Self {
-        match self.scope {
-            Scope::Day => self,
-            Scope::Month => Self::month(self.date),
+        match self {
+            Place::Month { date } => Place::month(date),
+            other => other,
         }
     }
 }
@@ -152,14 +166,16 @@ pub struct Entry {
     /// `!` signifier.
     pub inspiration: bool,
     pub scope: Scope,
-    /// The day this bullet was logged on; for a month-scoped bullet, the month's first day.
+    /// The day this bullet was logged on; a month bullet's month as its first day; for a
+    /// collection bullet, the (UTC) day it was added.
     pub log_date: NaiveDate,
     pub parent_id: Option<String>,
     pub position: i64,
-    /// Nesting depth within its day, computed when a day is read (0 = top level).
+    /// Nesting depth within its page, computed when a page is read (0 = top level).
     pub depth: u32,
     /// URL → label, for links whose page title was resolved.
     pub links: serde_json::Map<String, serde_json::Value>,
+    /// The collection the bullet is on (scope `collection`), or belongs to as a label.
     pub collection_id: Option<String>,
     /// For a migrated or scheduled copy: the entry it was carried from.
     pub origin_id: Option<String>,
@@ -169,13 +185,28 @@ pub struct Entry {
     pub updated_at: String,
 }
 
+impl Entry {
+    /// The place this bullet lives in.
+    pub fn place(&self) -> Place {
+        match self.scope {
+            Scope::Day => Place::Day {
+                date: self.log_date,
+            },
+            Scope::Month => Place::Month {
+                date: self.log_date,
+            },
+            Scope::Collection => Place::Collection {
+                id: self.collection_id.clone().unwrap_or_default(),
+            },
+        }
+    }
+}
+
 /// What a caller supplies to log a new bullet.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NewEntry {
-    #[serde(default)]
-    pub scope: Scope,
-    pub log_date: NaiveDate,
+    pub place: Place,
     pub kind: Kind,
     pub text: String,
     #[serde(default)]
@@ -185,4 +216,62 @@ pub struct NewEntry {
     /// Nest under this bullet (it must be in the same place).
     #[serde(default)]
     pub parent_id: Option<String>,
+}
+
+/// What a collection page is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CollectionKind {
+    /// A page of bullets: a project, a list, notes on a topic.
+    List,
+    /// A habit tracker: each bullet is a habit, ticked off per day.
+    Habits,
+}
+
+impl CollectionKind {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            CollectionKind::List => "list",
+            CollectionKind::Habits => "habits",
+        }
+    }
+
+    pub(crate) fn parse(s: &str) -> Option<Self> {
+        match s {
+            "list" => Some(CollectionKind::List),
+            "habits" => Some(CollectionKind::Habits),
+            _ => None,
+        }
+    }
+}
+
+/// A named page of its own, listed in the index.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Collection {
+    pub id: String,
+    pub name: String,
+    pub kind: CollectionKind,
+    pub position: i64,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+/// A collection as the index shows it, with how much is in it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CollectionSummary {
+    #[serde(flatten)]
+    pub collection: Collection,
+    /// Bullets on the page (for a habit tracker: habits).
+    pub entries: i64,
+    pub open_tasks: i64,
+}
+
+/// One tick in a habit tracker: habit `entry_id` was done on `date`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HabitMark {
+    pub entry_id: String,
+    pub date: NaiveDate,
 }

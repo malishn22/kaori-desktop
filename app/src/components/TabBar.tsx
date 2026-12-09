@@ -1,13 +1,14 @@
-export type Page = 'daily' | 'monthly' | 'future';
+export type Page = 'daily' | 'monthly' | 'future' | 'index';
 
 const TABS: { page: Page; label: string; glyph: string }[] = [
   { page: 'daily', label: 'daily', glyph: '•' },
   { page: 'monthly', label: 'monthly', glyph: '▦' },
   { page: 'future', label: 'future', glyph: '›' },
+  { page: 'index', label: 'index', glyph: '¶' },
 ];
 
-// Bottom navigation between the journal's logs. Bottom rather than a sidebar so the same
-// layout works one-handed on the phone and on desktop.
+// Bottom navigation between the journal's logs and the index. Bottom rather than a sidebar
+// so the same layout works one-handed on the phone and on desktop.
 export function TabBar({ page, onChange }: { page: Page; onChange: (p: Page) => void }) {
   return (
     <nav

@@ -4,10 +4,29 @@ import { invoke } from '@tauri-apps/api/core';
 
 export type Kind = 'task' | 'event' | 'note';
 export type State = 'open' | 'done' | 'migrated' | 'scheduled' | 'irrelevant';
-export type Scope = 'day' | 'month';
+export type Scope = 'day' | 'month' | 'collection';
 
-/** Where a bullet lives: a day ('YYYY-MM-DD'), or a month (stored as its first day). */
-export type Place = { scope: Scope; date: string };
+/** Where a bullet lives: a day ('YYYY-MM-DD'), a month (stored as its first day), or a collection. */
+export type Place =
+  | { scope: 'day'; date: string }
+  | { scope: 'month'; date: string }
+  | { scope: 'collection'; id: string };
+
+export type CollectionKind = 'list' | 'habits';
+
+export type Collection = {
+  id: string;
+  name: string;
+  kind: CollectionKind;
+  position: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** A collection as the index lists it. */
+export type CollectionSummary = Collection & { entries: number; openTasks: number };
+
+export type HabitMark = { entryId: string; date: string };
 
 export type Entry = {
   id: string;
@@ -31,6 +50,19 @@ export type Entry = {
 
 export const api = {
   day: (date: string) => invoke<Entry[]>('day', { date }),
+  place: (place: Place) => invoke<Entry[]>('place', { place }),
+  collections: () => invoke<CollectionSummary[]>('collections'),
+  collection: (id: string) => invoke<Collection>('collection', { id }),
+  createCollection: (name: string, kind: CollectionKind) =>
+    invoke<Collection>('create_collection', { name, kind }),
+  renameCollection: (id: string, name: string) =>
+    invoke<Collection>('rename_collection', { id, name }),
+  deleteCollection: (id: string) => invoke<void>('delete_collection', { id }),
+  moveCollection: (id: string, up: boolean) => invoke<void>('move_collection', { id, up }),
+  habitMarks: (collectionId: string, from: string, to: string) =>
+    invoke<HabitMark[]>('habit_marks', { collectionId, from, to }),
+  toggleHabit: (entryId: string, date: string) =>
+    invoke<boolean>('toggle_habit', { entryId, date }),
   monthTasks: (date: string) => invoke<Entry[]>('month_tasks', { date }),
   calendar: (date: string) => invoke<Entry[]>('calendar', { date }),
   future: (from: string) => invoke<Entry[]>('future', { from }),

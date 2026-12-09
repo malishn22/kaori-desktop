@@ -1,23 +1,25 @@
-//! The journal's storage (SQLite) and every operation that changes it.
+//! The journal's storage (SQLite) and every operation on bullets.
 //!
-//! Every bullet lives in a [`Place`]: a day (the daily log) or a month (the monthly task list
-//! and the future log). Within a place bullets form a tree: top-level bullets have no parent,
-//! nested ones point at their parent, and `position` orders siblings. Nothing is hard-deleted —
-//! `deleted_at` tombstones keep the history a future sync needs, and every row carries
-//! `updated_at` for the same reason.
+//! Every bullet lives in a [`Place`]: a day (the daily log), a month (the monthly task list
+//! and the future log), or a collection. Within a place bullets form a tree: top-level
+//! bullets have no parent, nested ones point at their parent, and `position` orders
+//! siblings. Nothing is hard-deleted — `deleted_at` tombstones keep the history a future sync
+//! needs, and every row carries `updated_at` for the same reason.
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use chrono::{Months, NaiveDate, SecondsFormat, Utc};
-use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
+use rusqlite::{Connection, OptionalExtension, Row, Transaction, named_params, params};
 
 use crate::error::{Error, Result};
-use crate::model::{Entry, Kind, NewEntry, Place, Scope, State, month_start};
+use crate::model::{CollectionKind, Entry, Kind, NewEntry, Place, Scope, State, month_start};
 use crate::parse::parse_line;
 
 /// Schema migrations, applied in order. `PRAGMA user_version` records how many have run.
-/// Append only: an installed database has already applied every earlier step.
+/// Append only: an installed database has already applied every earlier step. They run with
+/// foreign keys off (SQLite's required procedure for rebuilding a table) and are checked
+/// before committing.
 const MIGRATIONS: &[&str] = &[
     // 1 — entries, collections, and the raw record of every import.
     "
@@ -67,13 +69,64 @@ const MIGRATIONS: &[&str] = &[
         CHECK (scope IN ('day', 'month'));
     CREATE INDEX entries_by_place ON entries (scope, log_date, parent_id, position);
     ",
+    // 3 — collections become pages: bullets can live on one (scope 'collection'), a collection
+    // can be a habit tracker, and habits get their daily ticks. SQLite can't widen a CHECK in
+    // place, so `entries` is rebuilt.
+    "
+    CREATE TABLE entries_v3 (
+        id            TEXT PRIMARY KEY,
+        kind          TEXT NOT NULL CHECK (kind IN ('task', 'event', 'note')),
+        text          TEXT NOT NULL,
+        state         TEXT NOT NULL
+                      CHECK (state IN ('open', 'done', 'migrated', 'scheduled', 'irrelevant')),
+        priority      INTEGER NOT NULL DEFAULT 0,
+        inspiration   INTEGER NOT NULL DEFAULT 0,
+        scope         TEXT NOT NULL DEFAULT 'day'
+                      CHECK (scope IN ('day', 'month', 'collection')),
+        log_date      TEXT NOT NULL,
+        parent_id     TEXT REFERENCES entries (id),
+        position      INTEGER NOT NULL,
+        links         TEXT NOT NULL DEFAULT '{}',
+        collection_id TEXT REFERENCES collections (id),
+        origin_id     TEXT REFERENCES entries (id),
+        source        TEXT,
+        created_at    TEXT NOT NULL,
+        updated_at    TEXT NOT NULL,
+        deleted_at    TEXT,
+        CHECK (scope <> 'collection' OR collection_id IS NOT NULL)
+    );
+    INSERT INTO entries_v3 (id, kind, text, state, priority, inspiration, scope, log_date,
+                            parent_id, position, links, collection_id, origin_id, source,
+                            created_at, updated_at, deleted_at)
+        SELECT id, kind, text, state, priority, inspiration, scope, log_date,
+               parent_id, position, links, collection_id, origin_id, source,
+               created_at, updated_at, deleted_at
+        FROM entries;
+    DROP TABLE entries;
+    ALTER TABLE entries_v3 RENAME TO entries;
+    CREATE INDEX entries_by_place ON entries (scope, log_date, parent_id, position);
+    CREATE INDEX entries_by_collection ON entries (collection_id, parent_id, position);
+    CREATE INDEX entries_by_state ON entries (kind, state, log_date);
+
+    ALTER TABLE collections ADD COLUMN kind TEXT NOT NULL DEFAULT 'list'
+        CHECK (kind IN ('list', 'habits'));
+
+    CREATE TABLE habit_marks (
+        entry_id    TEXT NOT NULL REFERENCES entries (id),
+        date        TEXT NOT NULL,
+        updated_at  TEXT NOT NULL,
+        deleted_at  TEXT,
+        PRIMARY KEY (entry_id, date)
+    );
+    ",
 ];
 
-const ENTRY_COLUMNS: &str = "id, kind, text, state, priority, inspiration, scope, log_date, \
-     parent_id, position, links, collection_id, origin_id, source, created_at, updated_at";
+pub(crate) const ENTRY_COLUMNS: &str = "id, kind, text, state, priority, inspiration, scope, \
+     log_date, parent_id, position, links, collection_id, origin_id, source, created_at, \
+     updated_at";
 
 pub struct Journal {
-    conn: Connection,
+    pub(crate) conn: Connection,
 }
 
 impl Journal {
@@ -88,10 +141,10 @@ impl Journal {
     }
 
     fn init(conn: Connection) -> Result<Self> {
-        conn.pragma_update(None, "foreign_keys", true)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         let mut journal = Self { conn };
         journal.apply_schema()?;
+        journal.conn.pragma_update(None, "foreign_keys", true)?;
         Ok(journal)
     }
 
@@ -106,10 +159,24 @@ impl Journal {
                 MIGRATIONS.len()
             )));
         }
+        if applied == MIGRATIONS.len() {
+            return Ok(());
+        }
+        // Must be set outside a transaction to take effect.
+        self.conn.pragma_update(None, "foreign_keys", false)?;
         let tx = self.conn.transaction()?;
         for (i, sql) in MIGRATIONS.iter().enumerate().skip(applied) {
             tx.execute_batch(sql)?;
             tx.pragma_update(None, "user_version", (i + 1) as i64)?;
+        }
+        let broken: i64 =
+            tx.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |r| {
+                r.get(0)
+            })?;
+        if broken > 0 {
+            return Err(Error::Invalid(format!(
+                "schema upgrade left {broken} broken references; nothing was changed"
+            )));
         }
         tx.commit()?;
         Ok(())
@@ -119,29 +186,31 @@ impl Journal {
 
     /// The bullets in one place, in reading order (each parent followed by its children),
     /// with `depth` filled in.
-    pub fn place(&self, place: Place) -> Result<Vec<Entry>> {
-        let place = place.normalized();
+    pub fn place(&self, place: &Place) -> Result<Vec<Entry>> {
+        let place = place.clone().normalized();
+        let (col, key) = place_key(&place);
         let rows = self.select(
-            "scope = ?1 AND log_date = ?2 ORDER BY position, created_at",
-            params![place.scope.as_str(), place.date.to_string()],
+            &format!("scope = ?1 AND {col} = ?2 ORDER BY position, created_at"),
+            params![place.scope().as_str(), key],
         )?;
         Ok(flatten_tree(rows))
     }
 
     /// The daily log for `date`.
     pub fn day(&self, date: NaiveDate) -> Result<Vec<Entry>> {
-        self.place(Place::day(date))
+        self.place(&Place::day(date))
     }
 
     /// The monthly task list for the month containing `date`.
     pub fn month_tasks(&self, date: NaiveDate) -> Result<Vec<Entry>> {
-        self.place(Place::month(date))
+        self.place(&Place::month(date))
     }
 
     /// The monthly calendar: every event logged on a day of the month containing `date`,
     /// in date order. Events are logged in daily logs; the calendar is a view over them.
     pub fn calendar(&self, date: NaiveDate) -> Result<Vec<Entry>> {
-        let (start, end) = month_bounds(date);
+        let start = month_start(date);
+        let end = start + Months::new(1);
         self.select(
             "scope = 'day' AND kind = 'event' AND log_date >= ?1 AND log_date < ?2
              ORDER BY log_date, position",
@@ -154,7 +223,7 @@ impl Journal {
     /// month's own list first, then its dated bullets by day), each group in reading order.
     pub fn future(&self, from: NaiveDate) -> Result<Vec<Entry>> {
         let rows = self.select(
-            "log_date >= ?1
+            "scope IN ('day', 'month') AND log_date >= ?1
              ORDER BY substr(log_date, 1, 7), scope DESC, log_date, position, created_at",
             params![month_start(from).to_string()],
         )?;
@@ -225,8 +294,7 @@ impl Journal {
                 None => parent_id.map(str::to_string),
             };
             let new = NewEntry {
-                scope: place.scope,
-                log_date: place.date,
+                place: place.clone(),
                 kind: parsed.kind,
                 text: parsed.text,
                 priority: parsed.priority,
@@ -304,19 +372,23 @@ impl Journal {
     /// Nest a bullet under the sibling just above it (as that sibling's last child).
     pub fn indent(&mut self, id: &str) -> Result<Entry> {
         let entry = self.get(id)?;
+        let place = entry.place();
+        let (col, key) = place_key(&place);
         let tx = self.conn.transaction()?;
         let above: Option<String> = tx
             .query_row(
-                "SELECT id FROM entries
-                 WHERE scope = ?1 AND log_date = ?2 AND parent_id IS ?3 AND position < ?4
-                   AND deleted_at IS NULL
-                 ORDER BY position DESC LIMIT 1",
-                params![
-                    entry.scope.as_str(),
-                    entry.log_date.to_string(),
-                    entry.parent_id,
-                    entry.position
-                ],
+                &format!(
+                    "SELECT id FROM entries
+                     WHERE scope = :scope AND {col} = :key AND parent_id IS :parent
+                       AND position < :pos AND deleted_at IS NULL
+                     ORDER BY position DESC LIMIT 1"
+                ),
+                named_params! {
+                    ":scope": place.scope().as_str(),
+                    ":key": key,
+                    ":parent": entry.parent_id,
+                    ":pos": entry.position,
+                },
                 |r| r.get(0),
             )
             .optional()?;
@@ -325,7 +397,7 @@ impl Journal {
                 "there's no bullet above to nest under".into(),
             ));
         };
-        let position = next_position(&tx, place_of(&entry), Some(&new_parent))?;
+        let position = next_position(&tx, &place, Some(&new_parent))?;
         tx.execute(
             "UPDATE entries SET parent_id = ?2, position = ?3, updated_at = ?4 WHERE id = ?1",
             params![id, new_parent, position, now()],
@@ -342,21 +414,35 @@ impl Journal {
             return Err(Error::Invalid("this bullet isn't nested".into()));
         };
         let parent = self.get(parent_id)?;
-        let (scope, date) = (entry.scope.as_str(), entry.log_date.to_string());
+        let place = entry.place();
+        let (col, key) = place_key(&place);
+        let scope = place.scope().as_str();
         let tx = self.conn.transaction()?;
         // The siblings below follow it, appended after its own children.
-        let base = next_position(&tx, place_of(&entry), Some(id))?;
+        let base = next_position(&tx, &place, Some(id))?;
         tx.execute(
-            "UPDATE entries SET parent_id = ?1, position = ?2 + position - ?3 - 1, updated_at = ?4
-             WHERE scope = ?5 AND log_date = ?6 AND parent_id = ?7 AND position > ?3
-               AND deleted_at IS NULL",
-            params![id, base, entry.position, now(), scope, date, parent_id],
+            &format!(
+                "UPDATE entries
+                 SET parent_id = :id, position = :base + position - :pos - 1, updated_at = :now
+                 WHERE scope = :scope AND {col} = :key AND parent_id = :old_parent
+                   AND position > :pos AND deleted_at IS NULL"
+            ),
+            named_params! {
+                ":id": id, ":base": base, ":pos": entry.position, ":now": now(),
+                ":scope": scope, ":key": key, ":old_parent": parent_id,
+            },
         )?;
         // Make room right after the parent among its own siblings.
         tx.execute(
-            "UPDATE entries SET position = position + 1
-             WHERE scope = ?1 AND log_date = ?2 AND parent_id IS ?3 AND position > ?4",
-            params![scope, date, parent.parent_id, parent.position],
+            &format!(
+                "UPDATE entries SET position = position + 1
+                 WHERE scope = :scope AND {col} = :key AND parent_id IS :grandparent
+                   AND position > :ppos"
+            ),
+            named_params! {
+                ":scope": scope, ":key": key, ":grandparent": parent.parent_id,
+                ":ppos": parent.position,
+            },
         )?;
         tx.execute(
             "UPDATE entries SET parent_id = ?2, position = ?3, updated_at = ?4 WHERE id = ?1",
@@ -369,22 +455,24 @@ impl Journal {
     /// Swap a bullet with the sibling above (`up`) or below it.
     pub fn reorder(&mut self, id: &str, up: bool) -> Result<Entry> {
         let entry = self.get(id)?;
+        let place = entry.place();
+        let (col, key) = place_key(&place);
         let (cmp, order) = if up { ("<", "DESC") } else { (">", "ASC") };
         let tx = self.conn.transaction()?;
         let neighbour: Option<(String, i64)> = tx
             .query_row(
                 &format!(
                     "SELECT id, position FROM entries
-                     WHERE scope = ?1 AND log_date = ?2 AND parent_id IS ?3 AND position {cmp} ?4
-                       AND deleted_at IS NULL
+                     WHERE scope = :scope AND {col} = :key AND parent_id IS :parent
+                       AND position {cmp} :pos AND deleted_at IS NULL
                      ORDER BY position {order} LIMIT 1"
                 ),
-                params![
-                    entry.scope.as_str(),
-                    entry.log_date.to_string(),
-                    entry.parent_id,
-                    entry.position
-                ],
+                named_params! {
+                    ":scope": place.scope().as_str(),
+                    ":key": key,
+                    ":parent": entry.parent_id,
+                    ":pos": entry.position,
+                },
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()?;
@@ -403,10 +491,15 @@ impl Journal {
         self.get(id)
     }
 
-    /// Carry an open task to a later place: a later day, a later month's task list, or — for a
-    /// monthly task — a day within (or after) its month. The original is marked `<` scheduled
-    /// when the target lies in the future relative to `today`, `>` migrated otherwise, and an
-    /// open copy is logged at the end of the target. Returns the copy.
+    /// Carry an open task somewhere else, logging an open copy at the end of `target` and
+    /// marking the original. Allowed moves:
+    /// - from a day or month: to a later day, or a later month's list;
+    /// - from a month's list: into a day of that month or after;
+    /// - from a collection: to any day or month (it was never dated);
+    /// - from anywhere: onto a list collection it isn't already on.
+    ///
+    /// The original becomes `<` scheduled when the target is a day or month still ahead of
+    /// `today`, `>` migrated otherwise. Returns the copy.
     pub fn migrate(&mut self, id: &str, target: Place, today: NaiveDate) -> Result<Entry> {
         let target = target.normalized();
         let entry = self.get(id)?;
@@ -418,22 +511,34 @@ impl Journal {
                 "only open tasks can be carried forward".into(),
             ));
         }
-        let later = match (entry.scope, target.scope) {
-            (Scope::Day, Scope::Day) => target.date > entry.log_date,
-            (Scope::Day, Scope::Month) | (Scope::Month, Scope::Month) => {
-                target.date > month_start(entry.log_date)
+        let allowed = match (&entry.place(), &target) {
+            (_, Place::Collection { id: to }) => {
+                let kind = crate::collections::collection_kind(&self.conn, to)?;
+                if kind != CollectionKind::List {
+                    return Err(Error::Invalid(
+                        "tasks can't be moved onto a habit tracker".into(),
+                    ));
+                }
+                entry.collection_id.as_deref() != Some(to.as_str())
+                    || entry.scope != Scope::Collection
             }
-            // A monthly task goes into a daily log of its own month or later.
-            (Scope::Month, Scope::Day) => target.date >= entry.log_date,
+            (Place::Collection { .. }, _) => true,
+            (Place::Day { date: from }, Place::Day { date: to }) => to > from,
+            (
+                Place::Day { date: from } | Place::Month { date: from },
+                Place::Month { date: to },
+            ) => *to > month_start(*from),
+            (Place::Month { date: from }, Place::Day { date: to }) => to >= from,
         };
-        if !later {
+        if !allowed {
             return Err(Error::Invalid(
-                "a task can only move to a later day or month".into(),
+                "a task can only move to a later day, a later month, or another collection".into(),
             ));
         }
-        let in_future = match target.scope {
-            Scope::Day => target.date > today,
-            Scope::Month => target.date > month_start(today),
+        let in_future = match &target {
+            Place::Day { date } => *date > today,
+            Place::Month { date } => *date > month_start(today),
+            Place::Collection { .. } => false,
         };
         let original_state = if in_future {
             State::Scheduled
@@ -447,8 +552,7 @@ impl Journal {
             params![id, original_state.as_str(), now()],
         )?;
         let copy = NewEntry {
-            scope: target.scope,
-            log_date: target.date,
+            place: target,
             kind: entry.kind,
             text: entry.text.clone(),
             priority: entry.priority,
@@ -498,25 +602,20 @@ impl Journal {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────
 
-fn now() -> String {
+pub(crate) fn now() -> String {
     Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
-fn new_id() -> String {
+pub(crate) fn new_id() -> String {
     uuid::Uuid::now_v7().to_string()
 }
 
-fn place_of(e: &Entry) -> Place {
-    Place {
-        scope: e.scope,
-        date: e.log_date,
+/// The column and value that identify a place among bullets of its scope.
+fn place_key(place: &Place) -> (&'static str, String) {
+    match place {
+        Place::Day { date } | Place::Month { date } => ("log_date", date.to_string()),
+        Place::Collection { id } => ("collection_id", id.clone()),
     }
-}
-
-/// First day of `date`'s month and first day of the next.
-fn month_bounds(date: NaiveDate) -> (NaiveDate, NaiveDate) {
-    let start = month_start(date);
-    (start, start + Months::new(1))
 }
 
 fn get_entry(conn: &Connection, id: &str) -> Result<Entry> {
@@ -529,28 +628,27 @@ fn get_entry(conn: &Connection, id: &str) -> Result<Entry> {
     .ok_or_else(|| Error::NotFound(id.to_string()))
 }
 
-fn next_position(tx: &Transaction, place: Place, parent: Option<&str>) -> Result<i64> {
+fn next_position(tx: &Transaction, place: &Place, parent: Option<&str>) -> Result<i64> {
+    let (col, key) = place_key(place);
     Ok(tx.query_row(
-        "SELECT COALESCE(MAX(position), -1) + 1 FROM entries
-         WHERE scope = ?1 AND log_date = ?2 AND parent_id IS ?3 AND deleted_at IS NULL",
-        params![place.scope.as_str(), place.date.to_string(), parent],
+        &format!(
+            "SELECT COALESCE(MAX(position), -1) + 1 FROM entries
+             WHERE scope = ?1 AND {col} = ?2 AND parent_id IS ?3 AND deleted_at IS NULL"
+        ),
+        params![place.scope().as_str(), key, parent],
         |r| r.get(0),
     )?)
 }
 
 /// Insert a bullet at the end of its sibling list. `origin` marks a migrated copy and carries
-/// its links and collection over.
+/// its links over, and its collection label unless the copy lands on a collection itself.
 fn insert_entry(
     tx: &Transaction,
     new: &NewEntry,
     state: State,
     origin: Option<&Entry>,
 ) -> Result<String> {
-    let place = Place {
-        scope: new.scope,
-        date: new.log_date,
-    }
-    .normalized();
+    let place = new.place.clone().normalized();
     let text = new.text.trim();
     if text.is_empty() {
         return Err(Error::Invalid("a bullet needs some text".into()));
@@ -562,28 +660,27 @@ fn insert_entry(
             state.as_str()
         )));
     }
+    let (log_date, collection_id) = match &place {
+        Place::Day { date } | Place::Month { date } => {
+            (*date, origin.and_then(|o| o.collection_id.clone()))
+        }
+        Place::Collection { id } => {
+            crate::collections::collection_kind(tx, id)?;
+            (Utc::now().date_naive(), Some(id.clone()))
+        }
+    };
     if let Some(parent_id) = new.parent_id.as_deref() {
-        let parent_place: Option<(String, String)> = tx
-            .query_row(
-                "SELECT scope, log_date FROM entries WHERE id = ?1 AND deleted_at IS NULL",
-                params![parent_id],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
-            .optional()?;
-        match parent_place {
-            None => return Err(Error::NotFound(parent_id.to_string())),
-            Some((s, d)) if s != place.scope.as_str() || d != place.date.to_string() => {
-                return Err(Error::Invalid(
-                    "a nested bullet must be in its parent's place".into(),
-                ));
-            }
-            Some(_) => {}
+        let parent = get_entry(tx, parent_id)?;
+        if parent.place() != place {
+            return Err(Error::Invalid(
+                "a nested bullet must be in its parent's place".into(),
+            ));
         }
     }
 
     let id = new_id();
     let ts = now();
-    let position = next_position(tx, place, new.parent_id.as_deref())?;
+    let position = next_position(tx, &place, new.parent_id.as_deref())?;
     let links = origin.map_or_else(
         || "{}".to_string(),
         |o| serde_json::Value::Object(o.links.clone()).to_string(),
@@ -600,12 +697,12 @@ fn insert_entry(
             state.as_str(),
             new.priority,
             new.inspiration,
-            place.scope.as_str(),
-            place.date.to_string(),
+            place.scope().as_str(),
+            log_date.to_string(),
             new.parent_id,
             position,
             links,
-            origin.and_then(|o| o.collection_id.clone()),
+            collection_id,
             origin.map(|o| o.id.clone()),
             ts,
         ],
@@ -613,7 +710,7 @@ fn insert_entry(
     Ok(id)
 }
 
-fn row_to_entry(row: &Row) -> rusqlite::Result<Entry> {
+pub(crate) fn row_to_entry(row: &Row) -> rusqlite::Result<Entry> {
     let bad = |i: usize, what: &str, value: String| {
         rusqlite::Error::FromSqlConversionFailure(
             i,
@@ -653,7 +750,7 @@ fn row_to_entry(row: &Row) -> rusqlite::Result<Entry> {
 /// in the order given. Top-level bullets keep the input order, so a query can group by place
 /// first. A bullet whose parent isn't in the list is treated as top level, so a broken link
 /// can never hide a bullet.
-fn flatten_tree(rows: Vec<Entry>) -> Vec<Entry> {
+pub(crate) fn flatten_tree(rows: Vec<Entry>) -> Vec<Entry> {
     let ids: HashSet<String> = rows.iter().map(|e| e.id.clone()).collect();
     let mut children: HashMap<Option<String>, Vec<Entry>> = HashMap::new();
     for e in rows {
@@ -682,18 +779,18 @@ fn flatten_tree(rows: Vec<Entry>) -> Vec<Entry> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn d(s: &str) -> NaiveDate {
+    pub(crate) fn d(s: &str) -> NaiveDate {
         s.parse().unwrap()
     }
 
-    fn journal() -> Journal {
+    pub(crate) fn journal() -> Journal {
         Journal::open_in_memory().unwrap()
     }
 
-    fn texts(entries: &[Entry]) -> Vec<(u32, &str)> {
+    pub(crate) fn texts(entries: &[Entry]) -> Vec<(u32, &str)> {
         entries.iter().map(|e| (e.depth, e.text.as_str())).collect()
     }
 
@@ -992,17 +1089,16 @@ mod tests {
     fn nesting_across_places_is_rejected() {
         let mut j = journal();
         let e = log_day(&mut j, "2026-12-01", "old");
-        for (scope, date) in [(Scope::Day, "2026-12-09"), (Scope::Month, "2026-12-01")] {
+        for place in [Place::day(d("2026-12-09")), Place::month(d("2026-12-01"))] {
             let err = j.add(NewEntry {
-                scope,
-                log_date: d(date),
+                place: place.clone(),
                 kind: Kind::Note,
                 text: "child".into(),
                 priority: false,
                 inspiration: false,
                 parent_id: Some(e[0].id.clone()),
             });
-            assert!(matches!(err, Err(Error::Invalid(_))), "{scope:?} {date}");
+            assert!(matches!(err, Err(Error::Invalid(_))), "{place:?}");
         }
     }
 
@@ -1025,21 +1121,41 @@ mod tests {
     }
 
     #[test]
-    fn a_v1_database_upgrades_with_its_rows_as_day_bullets() {
-        let conn = Connection::open_in_memory().unwrap();
-        conn.execute_batch(MIGRATIONS[0]).unwrap();
-        conn.pragma_update(None, "user_version", 1i64).unwrap();
-        conn.execute(
-            "INSERT INTO entries (id, kind, text, state, log_date, position, created_at, updated_at)
-             VALUES ('old', 'task', 'from v1', 'open', '2026-12-09', 0, 'x', 'x')",
-            [],
-        )
-        .unwrap();
-        let j = Journal::init(conn).unwrap();
-        let day = j.day(d("2026-12-09")).unwrap();
-        assert_eq!(
-            (day[0].text.as_str(), day[0].scope),
-            ("from v1", Scope::Day)
-        );
+    fn older_databases_upgrade_keeping_their_bullets() {
+        for version in [1usize, 2] {
+            let conn = Connection::open_in_memory().unwrap();
+            for sql in &MIGRATIONS[..version] {
+                conn.execute_batch(sql).unwrap();
+            }
+            conn.pragma_update(None, "user_version", version as i64)
+                .unwrap();
+            conn.execute(
+                "INSERT INTO entries (id, kind, text, state, log_date, position, created_at,
+                                      updated_at)
+                 VALUES ('p', 'task', 'parent', 'open', '2026-12-09', 0, 'x', 'x')",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO entries (id, kind, text, state, log_date, parent_id, position,
+                                      created_at, updated_at)
+                 VALUES ('c', 'note', 'child', 'open', '2026-12-09', 'p', 0, 'x', 'x')",
+                [],
+            )
+            .unwrap();
+            let j = Journal::init(conn).unwrap();
+            let day = j.day(d("2026-12-09")).unwrap();
+            assert_eq!(
+                texts(&day),
+                vec![(0, "parent"), (1, "child")],
+                "from v{version}"
+            );
+            assert_eq!(day[0].scope, Scope::Day);
+            let fk: bool = j
+                .conn
+                .pragma_query_value(None, "foreign_keys", |r| r.get(0))
+                .unwrap();
+            assert!(fk, "foreign keys are back on after the upgrade");
+        }
     }
 }
