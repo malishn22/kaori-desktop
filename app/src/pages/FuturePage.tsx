@@ -6,6 +6,7 @@ import { useComposer } from '../composer';
 import { EntryList } from '../components/EntryList';
 import { ErrorLine, PageHeader, SectionTitle } from '../components/Chrome';
 import { Select } from '../components/Pickers';
+import { PeriodReflection } from '../components/PeriodReflection';
 
 /** How many months ahead are always shown, even when empty, so there is somewhere to write. */
 const SHOWN_MONTHS = 6;
@@ -22,6 +23,11 @@ export function FuturePage() {
   }, []);
 
   const { run, error, setError, sel, actionsFor } = useLogPage(reload, entries);
+  // The yearly reflection: in December for the year ending, in January for the one just gone.
+  const now = new Date();
+  const reviewYear =
+    now.getMonth() === 11 ? now.getFullYear() : now.getMonth() === 0 ? now.getFullYear() - 1 : null;
+  const [reflecting, setReflecting] = useState(false);
 
   // Every month that has something, plus the next SHOWN_MONTHS, in order.
   const months = useMemo(() => {
@@ -65,6 +71,18 @@ export function FuturePage() {
       <PageHeader title="Future log" />
       <main className="flex-1 overflow-y-auto">
         <div className="column px-3 pb-4">
+          {reviewYear !== null && (
+            <button
+              type="button"
+              onClick={(ev) => {
+                ev.stopPropagation();
+                setReflecting(true);
+              }}
+              className="mb-1 mt-2 rounded-full bg-field px-3 py-1 text-[13px] text-ink2 hover:text-ink pointer-coarse:py-1.5"
+            >
+              Reflect on {reviewYear}
+            </button>
+          )}
           <div className="grid gap-x-8 md:grid-cols-2 xl:grid-cols-3">
             {months.map((m) => {
               const items = byMonth.get(m) ?? [];
@@ -89,6 +107,9 @@ export function FuturePage() {
         </div>
       </main>
       <ErrorLine error={error} onClose={() => setError(null)} />
+      {reflecting && reviewYear !== null && (
+        <PeriodReflection period={{ year: reviewYear }} run={run} onClose={() => setReflecting(false)} />
+      )}
     </div>
   );
 }

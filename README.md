@@ -13,7 +13,11 @@ Three logs and an index, switched from the tab bar:
   of what's left, write down what's on your mind and how you feel).
 - **Monthly** — a calendar of the month's days with the events logged on each and a count of
   everything else (tap a day to open it), the month's task list, and below them everything
-  logged on the month's days, day by day. On the current month, open tasks left on earlier
+  logged on the month's days, day by day. On the current month, **Reflect on <last month>** walks every
+  action left open there through the method's filter (vital? matters? consequences?) — into
+  this month, a later month, a collection, or let go — and ends with a few lines on how the
+  month went, kept in a "Reviews" collection. In December and January, the Future log offers
+  the same for the whole year (and the open actions on collections). On the current month, open tasks left on earlier
   months' lists wait at the top for the monthly migration.
 - **Future** — the months ahead, with what's planned for each: month-level bullets and
   bullets already pinned to a day.

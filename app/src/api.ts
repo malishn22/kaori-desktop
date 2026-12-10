@@ -101,6 +101,8 @@ export const api = {
   calendar: (date: string) => invoke<Entry[]>('calendar', { date }),
   monthDays: (date: string) => invoke<Entry[]>('month_days', { date }),
   search: (query: string) => invoke<Entry[]>('search', { query }),
+  openTasksIn: (from: string, to: string) => invoke<Entry[]>('open_tasks_in', { from, to }),
+  openCollectionTasks: () => invoke<Entry[]>('open_collection_tasks'),
   setThread: (id: string, collectionId: string | null) =>
     invoke<Entry>('set_thread', { id, collectionId }),
   threadsTo: (collectionId: string) => invoke<Entry[]>('threads_to', { collectionId }),

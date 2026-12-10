@@ -309,6 +309,28 @@ impl Journal {
         Ok(flatten_tree(rows))
     }
 
+    /// Actions still open in the daily logs and monthly lists dated `from` up to (not
+    /// including) `to`, oldest first: what a monthly or yearly reflection walks through.
+    pub fn open_tasks_in(&self, from: NaiveDate, to: NaiveDate) -> Result<Vec<Entry>> {
+        self.select(
+            "scope IN ('day', 'month') AND kind = 'task' AND state = 'open'
+             AND log_date >= ?1 AND log_date < ?2
+             ORDER BY log_date, scope DESC, position",
+            params![from.to_string(), to.to_string()],
+        )
+    }
+
+    /// Actions still open on collections, collection by collection: the yearly reflection
+    /// reviews these too.
+    pub fn open_collection_tasks(&self) -> Result<Vec<Entry>> {
+        self.select(
+            "scope = 'collection' AND kind = 'task' AND state = 'open'
+             AND collection_id IN (SELECT id FROM collections WHERE deleted_at IS NULL)
+             ORDER BY collection_id, position",
+            params![],
+        )
+    }
+
     /// Find bullets by their words, anywhere in the journal: every word of `query` must
     /// appear in the text, ignoring case (in any script, which SQL `LIKE` can't). Newest
     /// first, at most `SEARCH_LIMIT`. The paper Index's job of "where did I write about X".
@@ -1079,6 +1101,39 @@ pub(crate) mod tests {
         assert_eq!(texts("AYŞE"), vec!["tax advisor Ayşe"]);
         assert!(texts("   ").is_empty());
         assert!(texts("taxes %").is_empty(), "% is an ordinary character");
+    }
+
+    #[test]
+    fn open_actions_for_a_reflection() {
+        let mut j = journal();
+        log_day(&mut j, "2026-11-30", "november leftover");
+        log_day(
+            &mut j,
+            "2026-12-02",
+            "open in december\nx done in december\n- a note",
+        );
+        log_month(&mut j, "2026-12-01", "december list item");
+        log_day(&mut j, "2027-01-02", "january");
+        let c = j.create_collection("house", CollectionKind::List).unwrap();
+        j.log(Place::collection(&c.id), "fix the tap\nx paint", None)
+            .unwrap();
+
+        let dec: Vec<_> = j
+            .open_tasks_in(d("2026-12-01"), d("2027-01-01"))
+            .unwrap()
+            .into_iter()
+            .map(|e| e.text)
+            .collect();
+        assert_eq!(dec, vec!["december list item", "open in december"]);
+        let year = j.open_tasks_in(d("2026-01-01"), d("2027-01-01")).unwrap();
+        assert_eq!(year.len(), 3);
+        let on_collections: Vec<_> = j
+            .open_collection_tasks()
+            .unwrap()
+            .into_iter()
+            .map(|e| e.text)
+            .collect();
+        assert_eq!(on_collections, vec!["fix the tap"]);
     }
 
     #[test]

@@ -125,6 +125,16 @@ fn search(db: tauri::State<Db>, query: String) -> CmdResult<Vec<Entry>> {
 }
 
 #[tauri::command]
+fn open_tasks_in(db: tauri::State<Db>, from: NaiveDate, to: NaiveDate) -> CmdResult<Vec<Entry>> {
+    with(&db, |j| j.open_tasks_in(from, to))
+}
+
+#[tauri::command]
+fn open_collection_tasks(db: tauri::State<Db>) -> CmdResult<Vec<Entry>> {
+    with(&db, |j| j.open_collection_tasks())
+}
+
+#[tauri::command]
 fn future(db: tauri::State<Db>, from: NaiveDate) -> CmdResult<Vec<Entry>> {
     with(&db, |j| j.future(from))
 }
@@ -310,6 +320,8 @@ pub fn run() {
             calendar,
             month_days,
             search,
+            open_tasks_in,
+            open_collection_tasks,
             future,
             open_month_tasks_before,
             log,

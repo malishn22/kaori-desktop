@@ -4,6 +4,7 @@ import { addMonths, calendarDay, daysOfMonth, fromKey, monthLabel, monthStart, t
 import { useLogPage } from '../journal';
 import { useComposer } from '../composer';
 import { EntryList } from '../components/EntryList';
+import { PeriodReflection } from '../components/PeriodReflection';
 import { Earlier, Empty, ErrorLine, PageHeader, SectionTitle } from '../components/Chrome';
 
 // The monthly log: a calendar of the month's days with the events logged on each, and the
@@ -40,6 +41,8 @@ export function MonthlyPage({
 
   const visible = useMemo(() => [...carried, ...tasks, ...logged], [carried, tasks, logged]);
   const { run, error, setError, sel, actionsFor } = useLogPage(reload, visible);
+  const [reflecting, setReflecting] = useState(false);
+  const lastMonth = addMonths(month, -1);
   const list = { sel, run, actionsFor };
 
   useComposer(
@@ -80,6 +83,18 @@ export function MonthlyPage({
       />
       <main className="flex-1 overflow-y-auto">
         <div className="column px-3 pb-4">
+          {isCurrent && (
+            <button
+              type="button"
+              onClick={(ev) => {
+                ev.stopPropagation();
+                setReflecting(true);
+              }}
+              className="mb-1 mt-2 rounded-full bg-field px-3 py-1 text-[13px] text-ink2 hover:text-ink pointer-coarse:py-1.5"
+            >
+              Reflect on {monthLabel(lastMonth, false)}
+            </button>
+          )}
           <div className="grid gap-x-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <section>
               <SectionTitle>Calendar</SectionTitle>
@@ -160,6 +175,9 @@ export function MonthlyPage({
         </div>
       </main>
       <ErrorLine error={error} onClose={() => setError(null)} />
+      {reflecting && (
+        <PeriodReflection period={{ month: lastMonth }} run={run} onClose={() => setReflecting(false)} />
+      )}
     </div>
   );
 }
