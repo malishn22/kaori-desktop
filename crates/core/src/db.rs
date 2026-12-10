@@ -194,6 +194,36 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE entries ADD COLUMN thread_id TEXT REFERENCES collections (id);
     CREATE INDEX entries_by_thread ON entries (thread_id) WHERE thread_id IS NOT NULL;
     ",
+    // 8 — mood trackers: a collection kind whose days each get a mood from 1 (low) to 5
+    // (high). The kind CHECK can't be widened in place, so `collections` is rebuilt.
+    "
+    CREATE TABLE collections_v8 (
+        id          TEXT PRIMARY KEY,
+        name        TEXT NOT NULL,
+        color       TEXT,
+        position    INTEGER NOT NULL DEFAULT 0,
+        source      TEXT,
+        created_at  TEXT NOT NULL,
+        updated_at  TEXT NOT NULL,
+        deleted_at  TEXT,
+        kind        TEXT NOT NULL DEFAULT 'list' CHECK (kind IN ('list', 'habits', 'mood'))
+    );
+    INSERT INTO collections_v8 (id, name, color, position, source, created_at, updated_at,
+                                deleted_at, kind)
+        SELECT id, name, color, position, source, created_at, updated_at, deleted_at, kind
+        FROM collections;
+    DROP TABLE collections;
+    ALTER TABLE collections_v8 RENAME TO collections;
+
+    CREATE TABLE mood_marks (
+        collection_id TEXT NOT NULL REFERENCES collections (id),
+        date          TEXT NOT NULL,
+        level         INTEGER NOT NULL CHECK (level BETWEEN 1 AND 5),
+        updated_at    TEXT NOT NULL,
+        deleted_at    TEXT,
+        PRIMARY KEY (collection_id, date)
+    );
+    ",
 ];
 
 pub(crate) const ENTRY_COLUMNS: &str = "id, kind, text, state, priority, inspiration, scope, \

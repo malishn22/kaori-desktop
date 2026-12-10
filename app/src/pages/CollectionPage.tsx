@@ -9,6 +9,8 @@ import { Empty, ErrorLine, HeaderButton, PageHeader, SectionTitle } from '../com
 import { EntryLink } from '../components/Search';
 import { Menu, MenuDivider, MenuField, MenuItem, fieldClass, type Anchor } from '../components/Menu';
 import { HabitGrid } from '../components/HabitGrid';
+import { MoodGrid } from '../components/MoodGrid';
+import { GRATITUDE } from './IndexPage';
 
 // One collection's page. A list is a page of ordinary bullets; a habit tracker shows its habits
 // as a month grid. Rename and delete live in the ⋯ menu.
@@ -35,6 +37,9 @@ export function CollectionPage({ id, back }: { id: string; back: () => void }) {
 
   const { run, error, setError, sel, actionsFor } = useLogPage(reload, entries);
   const habits = collection?.kind === 'habits';
+  const mood = collection?.kind === 'mood';
+  // A list named for gratitude (the Index's "Gratitude log") prompts for it.
+  const gratitude = !!collection && GRATITUDE.test(collection.name);
 
   // Not through `run`: it re-reads this page after a change, and this page's collection is
   // gone — the re-read failed with "not found" and kept the page open.
@@ -53,14 +58,21 @@ export function CollectionPage({ id, back }: { id: string; back: () => void }) {
   useComposer(
     useMemo(
       () =>
-        collection && {
-          placeholder: habits ? 'Add a habit' : `Add to ${collection.name}`,
-          // A habit is a plain line: no kind to choose.
-          chips: habits ? [{ id: 'habit', label: 'Habit' }] : undefined,
-          submit: (text: string) =>
-            run(() => api.log({ scope: 'collection', id }, habits ? `- ${text}` : text)),
-        },
-      [collection, habits, id, run],
+        // A mood tracker is set day by day on its grid: no composer.
+        !collection || mood
+          ? null
+          : {
+              placeholder: habits
+                ? 'Add a habit'
+                : gratitude
+                  ? "Something you're grateful for"
+                  : `Add to ${collection.name}`,
+              // A habit is a plain line: no kind to choose.
+              chips: habits ? [{ id: 'habit', label: 'Habit' }] : undefined,
+              submit: (text: string) =>
+                run(() => api.log({ scope: 'collection', id }, habits ? `- ${text}` : text)),
+            },
+      [collection, habits, mood, gratitude, id, run],
     ),
   );
 
@@ -68,7 +80,7 @@ export function CollectionPage({ id, back }: { id: string; back: () => void }) {
     <div className="flex h-full flex-col" onClick={sel.clear}>
       <PageHeader
         title={collection?.name ?? ''}
-        subtitle={habits ? 'Habit tracker' : null}
+        subtitle={habits ? 'Habit tracker' : mood ? 'Mood tracker' : null}
         onPrev={back}
         right={
           <HeaderButton
@@ -85,7 +97,9 @@ export function CollectionPage({ id, back }: { id: string; back: () => void }) {
       />
       <main className="flex-1 overflow-y-auto">
         <div className="column px-3 py-2">
-          {habits ? (
+          {mood ? (
+            <MoodGrid collectionId={id} run={run} />
+          ) : habits ? (
             <HabitGrid collectionId={id} habits={entries} run={run} />
           ) : entries.length === 0 ? (
             <Empty>Nothing here yet. Use + to add to this collection.</Empty>

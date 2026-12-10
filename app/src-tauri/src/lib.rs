@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use chrono::{Local, NaiveDate, NaiveDateTime};
 use kaori_core::{
     Collection, CollectionKind, CollectionSummary, Entry, HabitMark, ImportReport, Journal, Kind,
-    Place, Settings, SettingsPatch, Signifier, State,
+    MoodMark, Place, Settings, SettingsPatch, Signifier, State,
 };
 use tauri::Manager;
 
@@ -97,6 +97,26 @@ fn habit_marks(
     to: NaiveDate,
 ) -> CmdResult<Vec<HabitMark>> {
     with(&db, |j| j.habit_marks(&collection_id, from, to))
+}
+
+#[tauri::command]
+fn mood_marks(
+    db: tauri::State<Db>,
+    collection_id: String,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> CmdResult<Vec<MoodMark>> {
+    with(&db, |j| j.mood_marks(&collection_id, from, to))
+}
+
+#[tauri::command]
+fn set_mood(
+    db: tauri::State<Db>,
+    collection_id: String,
+    date: NaiveDate,
+    level: Option<u8>,
+) -> CmdResult<()> {
+    with(&db, |j| j.set_mood(&collection_id, date, level))
 }
 
 #[tauri::command]
@@ -315,6 +335,8 @@ pub fn run() {
             threads_to,
             habit_marks,
             toggle_habit,
+            mood_marks,
+            set_mood,
             open_tasks_before,
             month_tasks,
             calendar,

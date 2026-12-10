@@ -18,8 +18,8 @@ pub use db::Journal;
 pub use error::{Error, Result};
 pub use import::ImportReport;
 pub use model::{
-    Collection, CollectionKind, CollectionSummary, Entry, HabitMark, Kind, NewEntry, Place, Scope,
-    Signifier, State, month_start,
+    Collection, CollectionKind, CollectionSummary, Entry, HabitMark, Kind, MoodMark, NewEntry,
+    Place, Scope, Signifier, State, month_start,
 };
 pub use parse::{ParsedLine, parse_line};
 pub use settings::{Settings, SettingsPatch};

@@ -23,8 +23,10 @@ Three logs and an index, switched from the tab bar:
   bullets already pinned to a day.
 - **Index** — search everything you wrote (every word typed must appear; tap a result to
   open its page), and your collections: pages of their own for projects and lists (ordinary
-  bullets, nested and migrated like any log), and habit trackers (a month grid of habits ×
-  days; tap a square to tick it).
+  bullets, nested and migrated like any log), habit trackers (a month grid of habits ×
+  days; tap a square to tick it), mood trackers (a month of days, each set to a mood from Low
+  to Great; the evening reflection can set today's), and gratitude logs (a list that asks
+  for something you're grateful for).
 
 **Threading:** any bullet can be threaded to a collection (its menu → Thread to a
 collection…): it shows a `→ name` link that opens the collection, and the collection lists

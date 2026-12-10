@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, type Entry, type Place } from '../api';
 import { keyLines } from '../composer';
 import { addDays } from '../dates';
 import type { Run } from '../journal';
 import { useSignifiers } from '../signifiers';
+import { useCollections } from '../collections';
+import { MOOD_LEVELS, moodColor } from './MoodGrid';
 import { Bullet } from './Bullet';
 import { DatePicker } from './Pickers';
 import { QuickLog, ReflectionSheet, ReviewQueue, type Choice, type Step } from './Reflection';
@@ -105,6 +107,7 @@ export function DailyReflection({
         <>
           <QuickLog placeholder="Notes, one per line" submit={logAs('note')} />
           <p className="mb-2 text-[13px] text-ink3">How do you feel?</p>
+          <MoodToday date={date} run={run} />
           <QuickLog placeholder="tired but calm" submit={logAs('mood')} />
         </>
       ),
@@ -117,6 +120,35 @@ export function DailyReflection({
       steps={mode === 'morning' ? morning : evening}
       onClose={onClose}
     />
+  );
+}
+
+/** Today's level on the first mood tracker, if there is one. */
+function MoodToday({ date, run }: { date: string; run: Run }) {
+  const { collections } = useCollections();
+  const tracker = collections.find((c) => c.kind === 'mood');
+  const [level, setLevel] = useState<number | null>(null);
+  useEffect(() => {
+    if (!tracker) return;
+    void api.moodMarks(tracker.id, date, date).then((m) => setLevel(m[0]?.level ?? null));
+  }, [tracker, date]);
+  if (!tracker) return null;
+  return (
+    <div className="mb-3 flex flex-wrap gap-2">
+      {MOOD_LEVELS.map((name, i) => (
+        <button
+          key={name}
+          type="button"
+          onClick={() =>
+            void run(() => api.setMood(tracker.id, date, i + 1)).then((ok) => ok && setLevel(i + 1))
+          }
+          className={`rounded-xl px-3 py-2 text-[13px] ${level === i + 1 ? 'text-ink ring-1 ring-accent' : 'text-ink2'}`}
+          style={{ backgroundColor: moodColor(i + 1) }}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
   );
 }
 

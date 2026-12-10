@@ -13,7 +13,7 @@ export type Place =
   | { scope: 'month'; date: string }
   | { scope: 'collection'; id: string };
 
-export type CollectionKind = 'list' | 'habits';
+export type CollectionKind = 'list' | 'habits' | 'mood';
 
 export type Collection = {
   id: string;
@@ -28,6 +28,9 @@ export type Collection = {
 export type CollectionSummary = Collection & { entries: number; openTasks: number };
 
 export type HabitMark = { entryId: string; date: string };
+
+/** A day's mood on a mood tracker: 1 (low) to 5 (high). */
+export type MoodMark = { date: string; level: number };
 
 export type Entry = {
   id: string;
@@ -97,6 +100,10 @@ export const api = {
     invoke<HabitMark[]>('habit_marks', { collectionId, from, to }),
   toggleHabit: (entryId: string, date: string) =>
     invoke<boolean>('toggle_habit', { entryId, date }),
+  moodMarks: (collectionId: string, from: string, to: string) =>
+    invoke<MoodMark[]>('mood_marks', { collectionId, from, to }),
+  setMood: (collectionId: string, date: string, level: number | null) =>
+    invoke<void>('set_mood', { collectionId, date, level }),
   monthTasks: (date: string) => invoke<Entry[]>('month_tasks', { date }),
   calendar: (date: string) => invoke<Entry[]>('calendar', { date }),
   monthDays: (date: string) => invoke<Entry[]>('month_days', { date }),

@@ -255,6 +255,8 @@ pub enum CollectionKind {
     List,
     /// A habit tracker: each bullet is a habit, ticked off per day.
     Habits,
+    /// A mood tracker: each day gets a mood from 1 (low) to 5 (high).
+    Mood,
 }
 
 impl CollectionKind {
@@ -262,6 +264,7 @@ impl CollectionKind {
         match self {
             CollectionKind::List => "list",
             CollectionKind::Habits => "habits",
+            CollectionKind::Mood => "mood",
         }
     }
 
@@ -269,6 +272,7 @@ impl CollectionKind {
         match s {
             "list" => Some(CollectionKind::List),
             "habits" => Some(CollectionKind::Habits),
+            "mood" => Some(CollectionKind::Mood),
             _ => None,
         }
     }
@@ -303,4 +307,12 @@ pub struct CollectionSummary {
 pub struct HabitMark {
     pub entry_id: String,
     pub date: NaiveDate,
+}
+
+/// A day's mood on a mood tracker: 1 (low) to 5 (high).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MoodMark {
+    pub date: NaiveDate,
+    pub level: u8,
 }

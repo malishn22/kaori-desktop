@@ -7,6 +7,9 @@ import { Menu, MenuItem, type Anchor } from '../components/Menu';
 import { useLongPress } from '../longPress';
 import { Search } from '../components/Search';
 
+/** Names that make a list a gratitude log (see CollectionPage). */
+export const GRATITUDE = /gratitude|grateful|thank/i;
+
 // The index: every collection in the order the user keeps them. New ones come from the +.
 export function IndexPage({
   open,
@@ -43,11 +46,16 @@ export function IndexPage({
         chips: [
           { id: 'list', label: 'List' },
           { id: 'habits', label: 'Habit tracker' },
+          { id: 'mood', label: 'Mood tracker' },
+          { id: 'gratitude', label: 'Gratitude log' },
         ],
         submit: async (name: string, kind: string) => {
           let id: string | null = null;
+          // A gratitude log is a list whose name says so (its page then prompts for gratitude).
+          const gratitude = kind === 'gratitude';
+          const title = gratitude && !GRATITUDE.test(name) ? `Gratitude: ${name.trim()}` : name;
           const ok = await attempt(async () => {
-            id = (await api.createCollection(name, kind as CollectionKind)).id;
+            id = (await api.createCollection(title, gratitude ? 'list' : (kind as CollectionKind))).id;
           });
           if (ok && id) open(id);
           return ok;
@@ -59,7 +67,9 @@ export function IndexPage({
   );
 
   const count = (c: CollectionSummary) =>
-    c.kind === 'habits'
+    c.kind === 'mood'
+      ? 'moods'
+      : c.kind === 'habits'
       ? `${c.entries} habit${c.entries === 1 ? '' : 's'}`
       : c.openTasks > 0
         ? `${c.openTasks} open`

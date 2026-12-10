@@ -7,7 +7,9 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::db::{ENTRY_COLUMNS, Journal, now, row_to_entry};
 use crate::error::{Error, Result};
-use crate::model::{Collection, CollectionKind, CollectionSummary, Entry, HabitMark, Scope};
+use crate::model::{
+    Collection, CollectionKind, CollectionSummary, Entry, HabitMark, MoodMark, Scope,
+};
 
 const COLLECTION_COLUMNS: &str = "id, name, kind, position, created_at, updated_at";
 
@@ -283,6 +285,76 @@ impl Journal {
         )?;
         Ok(now_on)
     }
+
+    // ── Mood trackers ────────────────────────────────────────────────────────────────────
+
+    /// The moods on a mood tracker for days in `from..=to`.
+    pub fn mood_marks(
+        &self,
+        collection_id: &str,
+        from: NaiveDate,
+        to: NaiveDate,
+    ) -> Result<Vec<MoodMark>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT date, level FROM mood_marks
+             WHERE collection_id = ?1 AND deleted_at IS NULL AND date >= ?2 AND date <= ?3
+             ORDER BY date",
+        )?;
+        let rows = stmt
+            .query_map(
+                params![collection_id, from.to_string(), to.to_string()],
+                |r| Ok((r.get::<_, String>(0)?, r.get::<_, u8>(1)?)),
+            )?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|(date, level)| {
+                Some(MoodMark {
+                    date: date.parse().ok()?,
+                    level,
+                })
+            })
+            .collect())
+    }
+
+    /// Set a day's mood (1 low – 5 high) on a mood tracker, or clear it with `None`
+    /// (tombstoned).
+    pub fn set_mood(
+        &mut self,
+        collection_id: &str,
+        date: NaiveDate,
+        level: Option<u8>,
+    ) -> Result<()> {
+        if collection_kind(&self.conn, collection_id)? != CollectionKind::Mood {
+            return Err(Error::Invalid(
+                "that collection isn't a mood tracker".into(),
+            ));
+        }
+        let ts = now();
+        match level {
+            Some(level) => {
+                if !(1..=5).contains(&level) {
+                    return Err(Error::Invalid("a mood is from 1 to 5".into()));
+                }
+                self.conn.execute(
+                    "INSERT INTO mood_marks (collection_id, date, level, updated_at, deleted_at)
+                     VALUES (?1, ?2, ?3, ?4, NULL)
+                     ON CONFLICT (collection_id, date) DO UPDATE
+                     SET level = excluded.level, updated_at = excluded.updated_at,
+                         deleted_at = NULL",
+                    params![collection_id, date.to_string(), level, ts],
+                )?;
+            }
+            None => {
+                self.conn.execute(
+                    "UPDATE mood_marks SET deleted_at = ?3, updated_at = ?3
+                     WHERE collection_id = ?1 AND date = ?2 AND deleted_at IS NULL",
+                    params![collection_id, date.to_string(), ts],
+                )?;
+            }
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -457,6 +529,90 @@ mod tests {
         assert!(j.set_thread(&day.id, Some("nope")).is_err());
         j.delete_collection(&trip.id).unwrap();
         assert_eq!(j.get(&copy.id).unwrap().thread_id, None);
+    }
+
+    #[test]
+    fn a_mood_tracker_keeps_one_mood_per_day() {
+        let mut j = journal();
+        let moods = j.create_collection("mood", CollectionKind::Mood).unwrap();
+        j.set_mood(&moods.id, d("2026-12-01"), Some(4)).unwrap();
+        j.set_mood(&moods.id, d("2026-12-02"), Some(2)).unwrap();
+        j.set_mood(&moods.id, d("2026-12-02"), Some(3)).unwrap();
+        j.set_mood(&moods.id, d("2026-11-30"), Some(5)).unwrap();
+        let dec: Vec<_> = j
+            .mood_marks(&moods.id, d("2026-12-01"), d("2026-12-31"))
+            .unwrap()
+            .into_iter()
+            .map(|m| (m.date.to_string(), m.level))
+            .collect();
+        assert_eq!(
+            dec,
+            vec![("2026-12-01".to_string(), 4), ("2026-12-02".to_string(), 3)]
+        );
+
+        j.set_mood(&moods.id, d("2026-12-01"), None).unwrap();
+        assert_eq!(
+            j.mood_marks(&moods.id, d("2026-12-01"), d("2026-12-31"))
+                .unwrap()
+                .len(),
+            1
+        );
+        j.set_mood(&moods.id, d("2026-12-01"), Some(1)).unwrap();
+        assert_eq!(
+            j.mood_marks(&moods.id, d("2026-12-01"), d("2026-12-01"))
+                .unwrap()[0]
+                .level,
+            1,
+            "a cleared day can be set again"
+        );
+
+        for level in [0, 6] {
+            assert!(j.set_mood(&moods.id, d("2026-12-03"), Some(level)).is_err());
+        }
+        let list = j.create_collection("list", CollectionKind::List).unwrap();
+        assert!(j.set_mood(&list.id, d("2026-12-03"), Some(3)).is_err());
+    }
+
+    #[test]
+    fn upgrading_to_mood_trackers_keeps_collections_and_their_bullets() {
+        use crate::db::Journal;
+        use rusqlite::Connection;
+        let path = std::env::temp_dir().join(format!("kaori-v8-{}.db", crate::db::new_id()));
+        {
+            let mut j = Journal::open(&path).unwrap();
+            let c = j.create_collection("house", CollectionKind::List).unwrap();
+            j.log(Place::collection(&c.id), "fix the tap", None)
+                .unwrap();
+        }
+        // Roll the schema version back to before step 8 and undo it, as an old install.
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(
+                "PRAGMA foreign_keys = OFF;
+                 DROP TABLE mood_marks;
+                 CREATE TABLE c7 AS SELECT * FROM collections;
+                 DROP TABLE collections;
+                 CREATE TABLE collections (
+                     id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT,
+                     position INTEGER NOT NULL DEFAULT 0, source TEXT,
+                     created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT,
+                     kind TEXT NOT NULL DEFAULT 'list' CHECK (kind IN ('list', 'habits')));
+                 INSERT INTO collections SELECT * FROM c7;
+                 DROP TABLE c7;
+                 PRAGMA user_version = 7;",
+            )
+            .unwrap();
+        }
+        let mut j = Journal::open(&path).unwrap();
+        let index = j.collections().unwrap();
+        assert_eq!(index[0].collection.name, "house");
+        let page = j
+            .place(&Place::collection(&index[0].collection.id))
+            .unwrap();
+        assert_eq!(page[0].text, "fix the tap");
+        assert!(j.create_collection("mood", CollectionKind::Mood).is_ok());
+        drop(j);
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]
