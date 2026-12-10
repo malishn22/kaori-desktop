@@ -200,6 +200,8 @@ pub struct Entry {
     pub explore: bool,
     /// The user's own signifiers on this bullet (their ids, see [`Signifier`]).
     pub signs: Vec<String>,
+    /// A collection this bullet is threaded to (continues there / belongs with it).
+    pub thread_id: Option<String>,
 }
 
 /// A signifier the user defined: a short symbol written in front of a bullet, and what it

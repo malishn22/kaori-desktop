@@ -80,6 +80,20 @@ fn move_collection(db: tauri::State<Db>, id: String, up: bool) -> CmdResult<()> 
 }
 
 #[tauri::command]
+fn set_thread(
+    db: tauri::State<Db>,
+    id: String,
+    collection_id: Option<String>,
+) -> CmdResult<Entry> {
+    with(&db, |j| j.set_thread(&id, collection_id.as_deref()))
+}
+
+#[tauri::command]
+fn threads_to(db: tauri::State<Db>, collection_id: String) -> CmdResult<Vec<Entry>> {
+    with(&db, |j| j.threads_to(&collection_id))
+}
+
+#[tauri::command]
 fn habit_marks(
     db: tauri::State<Db>,
     collection_id: String,
@@ -291,6 +305,8 @@ pub fn run() {
             rename_collection,
             delete_collection,
             move_collection,
+            set_thread,
+            threads_to,
             habit_marks,
             toggle_habit,
             open_tasks_before,

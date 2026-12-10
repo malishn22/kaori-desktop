@@ -53,6 +53,8 @@ export type Entry = {
   explore: boolean;
   /** The user's own signifiers on it (ids). */
   signs: string[];
+  /** A collection this bullet is threaded to. */
+  threadId: string | null;
 };
 
 /** A signifier the user defined (crates/core/src/model.rs). */
@@ -99,6 +101,9 @@ export const api = {
   calendar: (date: string) => invoke<Entry[]>('calendar', { date }),
   monthDays: (date: string) => invoke<Entry[]>('month_days', { date }),
   search: (query: string) => invoke<Entry[]>('search', { query }),
+  setThread: (id: string, collectionId: string | null) =>
+    invoke<Entry>('set_thread', { id, collectionId }),
+  threadsTo: (collectionId: string) => invoke<Entry[]>('threads_to', { collectionId }),
   future: (from: string) => invoke<Entry[]>('future', { from }),
   openTasksBefore: (date: string) => invoke<Entry[]>('open_tasks_before', { date }),
   openMonthTasksBefore: (date: string) => invoke<Entry[]>('open_month_tasks_before', { date }),

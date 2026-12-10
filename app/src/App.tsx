@@ -5,6 +5,7 @@ import { CollectionsProvider } from './collections';
 import { ComposerProvider, useComposerState } from './composer';
 import { SettingsProvider } from './settings';
 import { SignifiersProvider } from './signifiers';
+import { NavProvider } from './nav';
 import { syncPhoneReminders } from './phoneReminders';
 import { installBackButton, useBack } from './back';
 import { BottomBar, type Page } from './components/BottomBar';
@@ -70,41 +71,43 @@ function Frame() {
   useBack(composer.open, () => composer.setOpen(false), `${page}|${collection}|${settingsOpen}`);
 
   return (
-    <div className="flex h-full flex-col">
-      {/* Touching the page closes the composer, back to the tabs. */}
-      <div className="min-h-0 flex-1" onPointerDown={() => composer.setOpen(false)}>
-        {page === 'daily' && <DailyPage date={date} setDate={setDate} />}
-        {page === 'monthly' && (
-          <MonthlyPage
-            month={month}
-            setMonth={setMonth}
-            openDay={(d) => {
-              setDate(d);
-              setPage('daily');
-            }}
-          />
-        )}
-        {page === 'future' && <FuturePage />}
-        {page === 'index' &&
-          (settingsOpen ? (
-            <SettingsPage back={() => setSettingsOpen(false)} />
-          ) : collection ? (
-            <CollectionPage key={collection} id={collection} back={() => setCollection(null)} />
-          ) : (
-            <IndexPage open={setCollection} openSettings={() => setSettingsOpen(true)} goTo={goTo} />
-          ))}
+    <NavProvider value={goTo}>
+      <div className="flex h-full flex-col">
+        {/* Touching the page closes the composer, back to the tabs. */}
+        <div className="min-h-0 flex-1" onPointerDown={() => composer.setOpen(false)}>
+          {page === 'daily' && <DailyPage date={date} setDate={setDate} />}
+          {page === 'monthly' && (
+            <MonthlyPage
+              month={month}
+              setMonth={setMonth}
+              openDay={(d) => {
+                setDate(d);
+                setPage('daily');
+              }}
+            />
+          )}
+          {page === 'future' && <FuturePage />}
+          {page === 'index' &&
+            (settingsOpen ? (
+              <SettingsPage back={() => setSettingsOpen(false)} />
+            ) : collection ? (
+              <CollectionPage key={collection} id={collection} back={() => setCollection(null)} />
+            ) : (
+              <IndexPage open={setCollection} openSettings={() => setSettingsOpen(true)} />
+            ))}
+        </div>
+        <BottomBar
+          page={page}
+          onChange={(p) => {
+            // Tapping "Index" again from inside a collection or settings goes back to the list.
+            if (p === 'index' && page === 'index') {
+              setCollection(null);
+              setSettingsOpen(false);
+            }
+            setPage(p);
+          }}
+        />
       </div>
-      <BottomBar
-        page={page}
-        onChange={(p) => {
-          // Tapping "Index" again from inside a collection or settings goes back to the list.
-          if (p === 'index' && page === 'index') {
-            setCollection(null);
-            setSettingsOpen(false);
-          }
-          setPage(p);
-        }}
-      />
-    </div>
+    </NavProvider>
   );
 }

@@ -4,6 +4,8 @@ import type { Anchor } from './Menu';
 import { Bullet } from './Bullet';
 import { LinkedText } from './LinkedText';
 import { useSignifiers } from '../signifiers';
+import { useCollections } from '../collections';
+import { useGoTo } from '../nav';
 import { EXPLORE } from './Bullet';
 import { useLongPress } from '../longPress';
 
@@ -59,6 +61,9 @@ export function EntryRow({
 
   // Signifiers in front of the bullet: the method's own, then the user's.
   const { byId } = useSignifiers();
+  const { byId: collectionsById } = useCollections();
+  const goTo = useGoTo();
+  const thread = entry.threadId ? collectionsById.get(entry.threadId) : undefined;
   const marks = [
     entry.priority && { symbol: '*', meaning: 'priority' },
     entry.inspiration && { symbol: '!', meaning: 'inspiration' },
@@ -120,6 +125,19 @@ export function EntryRow({
           >
             <LinkedText text={entry.text} links={entry.links} />
           </span>
+        )}
+        {thread && !editing && (
+          <button
+            type="button"
+            onClick={(ev) => {
+              ev.stopPropagation();
+              goTo({ scope: 'collection', id: thread.id });
+            }}
+            className="max-w-[40%] shrink-0 truncate pt-px text-[12px] leading-[22px] text-accent/80 hover:text-accent"
+            title={`Threaded to ${thread.name}`}
+          >
+            → {thread.name}
+          </button>
         )}
         {meta && !editing && (
           <span className="shrink-0 pt-px text-[12px] leading-[22px] text-ink4">{meta}</span>

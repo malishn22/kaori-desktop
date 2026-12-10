@@ -188,11 +188,17 @@ const MIGRATIONS: &[&str] = &[
         deleted_at  TEXT
     );
     ",
+    // 7 — threading: a bullet can point to a collection it continues or belongs with (the
+    // paper method's page-number threads between scattered pages).
+    "
+    ALTER TABLE entries ADD COLUMN thread_id TEXT REFERENCES collections (id);
+    CREATE INDEX entries_by_thread ON entries (thread_id) WHERE thread_id IS NOT NULL;
+    ",
 ];
 
 pub(crate) const ENTRY_COLUMNS: &str = "id, kind, text, state, priority, inspiration, scope, \
      log_date, parent_id, position, links, collection_id, origin_id, source, created_at, \
-     updated_at, remind_at, explore, signs";
+     updated_at, remind_at, explore, signs, thread_id";
 
 /// The most results [`Journal::search`] returns.
 pub const SEARCH_LIMIT: usize = 200;
@@ -833,7 +839,7 @@ pub(crate) fn insert_entry(
         &format!(
             "INSERT INTO entries ({ENTRY_COLUMNS})
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, NULL, ?14, ?14, NULL,
-                     ?15, ?16)"
+                     ?15, ?16, ?17)"
         ),
         params![
             id,
@@ -853,6 +859,7 @@ pub(crate) fn insert_entry(
             // A carried copy keeps its signifiers.
             origin.is_some_and(|o| o.explore),
             json_list(origin.map_or(&[][..], |o| &o.signs)),
+            origin.and_then(|o| o.thread_id.clone()),
         ],
     )?;
     Ok(id)
@@ -894,6 +901,7 @@ pub(crate) fn row_to_entry(row: &Row) -> rusqlite::Result<Entry> {
         remind_at: row.get(16)?,
         explore: row.get(17)?,
         signs: serde_json::from_str(&row.get::<_, String>(18)?).unwrap_or_default(),
+        thread_id: row.get(19)?,
     })
 }
 

@@ -20,6 +20,8 @@ export type Actions = {
   move: (up: boolean) => void;
   /** Local 'YYYY-MM-DDTHH:MM:SS', or null to clear. */
   remind: (at: string | null) => void;
+  /** Thread to a collection, or null to cut the thread. */
+  setThread: (collectionId: string | null) => void;
   remove: () => void;
 };
 
@@ -66,9 +68,14 @@ export function BulletMenu({
   onEdit: () => void;
   onClose: () => void;
 }) {
-  const [picking, setPicking] = useState<'day' | 'month' | 'collection' | 'remind' | null>(null);
+  const [picking, setPicking] = useState<'day' | 'month' | 'collection' | 'remind' | 'thread' | null>(null);
   const { collections } = useCollections();
   const { signifiers } = useSignifiers();
+  // Threading: to any collection but the one the bullet is on.
+  const threadedTo = entry.threadId ? collections.find((c) => c.id === entry.threadId) : undefined;
+  const threadTargets = collections.filter(
+    (c) => !(entry.scope === 'collection' && entry.collectionId === c.id),
+  );
   const lists = collections.filter(
     (c) => c.kind === 'list' && !(entry.scope === 'collection' && entry.collectionId === c.id),
   );
@@ -168,6 +175,28 @@ export function BulletMenu({
             )}
           </>
         ))}
+      {threadedTo ? (
+        <MenuItem onClick={run(() => actions.setThread(null))} hint={`→ ${threadedTo.name}`} on>
+          Cut the thread
+        </MenuItem>
+      ) : (
+        threadTargets.length > 0 && (
+          <>
+            <MenuItem onClick={() => setPicking(picking === 'thread' ? null : 'thread')}>
+              Thread to a collection…
+            </MenuItem>
+            {picking === 'thread' && (
+              <Reveal className="pb-1">
+                {threadTargets.map((c) => (
+                  <MenuItem key={c.id} onClick={run(() => actions.setThread(c.id))}>
+                    <span className="pl-3 text-ink2">{c.name}</span>
+                  </MenuItem>
+                ))}
+              </Reveal>
+            )}
+          </>
+        )
+      )}
       <MenuItem onClick={run(actions.togglePriority)} hint={entry.priority ? 'On' : '*'} on={entry.priority}>
         Priority
       </MenuItem>

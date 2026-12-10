@@ -5,7 +5,8 @@ import { useLogPage } from '../journal';
 import { syncPhoneReminders } from '../phoneReminders';
 import { useComposer } from '../composer';
 import { EntryList } from '../components/EntryList';
-import { Empty, ErrorLine, HeaderButton, PageHeader } from '../components/Chrome';
+import { Empty, ErrorLine, HeaderButton, PageHeader, SectionTitle } from '../components/Chrome';
+import { EntryLink } from '../components/Search';
 import { Menu, MenuDivider, MenuField, MenuItem, fieldClass, type Anchor } from '../components/Menu';
 import { HabitGrid } from '../components/HabitGrid';
 
@@ -14,13 +15,20 @@ import { HabitGrid } from '../components/HabitGrid';
 export function CollectionPage({ id, back }: { id: string; back: () => void }) {
   const [collection, setCollection] = useState<Collection | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
+  // Bullets elsewhere threaded to this collection.
+  const [threads, setThreads] = useState<Entry[]>([]);
   const [menu, setMenu] = useState<Anchor | null>(null);
   const { refresh } = useCollections();
 
   const reload = useCallback(async () => {
-    const [c, list] = await Promise.all([api.collection(id), api.place({ scope: 'collection', id })]);
+    const [c, list, here] = await Promise.all([
+      api.collection(id),
+      api.place({ scope: 'collection', id }),
+      api.threadsTo(id),
+    ]);
     setCollection(c);
     setEntries(list);
+    setThreads(here);
     // Counts in the index change with every edit here.
     void refresh();
   }, [id, refresh]);
@@ -83,6 +91,16 @@ export function CollectionPage({ id, back }: { id: string; back: () => void }) {
             <Empty>Nothing here yet. Use + to add to this collection.</Empty>
           ) : (
             <EntryList entries={entries} sel={sel} run={run} actionsFor={actionsFor} />
+          )}
+          {threads.length > 0 && (
+            <section>
+              <SectionTitle>Threads here</SectionTitle>
+              <ul>
+                {threads.map((e) => (
+                  <EntryLink key={e.id} entry={e} />
+                ))}
+              </ul>
+            </section>
           )}
         </div>
       </main>

@@ -96,6 +96,7 @@ export function useActions(run: Run, clear: () => void) {
         void run(() => api.setReminder(e.id, at));
         if (at) void askForReminders();
       },
+      setThread: (collectionId) => void run(() => api.setThread(e.id, collectionId)),
       remove: () => void run(() => api.remove(e.id)).then(clear),
     }),
     [run, clear],

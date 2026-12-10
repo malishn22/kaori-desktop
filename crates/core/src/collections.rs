@@ -5,9 +5,9 @@
 use chrono::NaiveDate;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
-use crate::db::{Journal, now};
+use crate::db::{ENTRY_COLUMNS, Journal, now, row_to_entry};
 use crate::error::{Error, Result};
-use crate::model::{Collection, CollectionKind, CollectionSummary, HabitMark, Scope};
+use crate::model::{Collection, CollectionKind, CollectionSummary, Entry, HabitMark, Scope};
 
 const COLLECTION_COLUMNS: &str = "id, name, kind, position, created_at, updated_at";
 
@@ -137,12 +137,50 @@ impl Journal {
              WHERE scope <> 'collection' AND collection_id = ?1",
             params![id, ts],
         )?;
+        // Threads to it lead nowhere now.
+        tx.execute(
+            "UPDATE entries SET thread_id = NULL, updated_at = ?2 WHERE thread_id = ?1",
+            params![id, ts],
+        )?;
         tx.execute(
             "UPDATE collections SET deleted_at = ?2, updated_at = ?2 WHERE id = ?1",
             params![id, ts],
         )?;
         tx.commit()?;
         Ok(())
+    }
+
+    /// Thread a bullet to a collection (or, with `None`, cut its thread). A bullet on that
+    /// collection itself can't thread to it.
+    pub fn set_thread(&mut self, entry_id: &str, collection_id: Option<&str>) -> Result<Entry> {
+        let entry = self.get(entry_id)?;
+        if let Some(c) = collection_id {
+            collection_kind(&self.conn, c)?;
+            if entry.scope == Scope::Collection && entry.collection_id.as_deref() == Some(c) {
+                return Err(Error::Invalid(
+                    "a bullet on a collection is already there".into(),
+                ));
+            }
+        }
+        self.conn.execute(
+            "UPDATE entries SET thread_id = ?2, updated_at = ?3
+             WHERE id = ?1 AND deleted_at IS NULL",
+            params![entry_id, collection_id, now()],
+        )?;
+        self.get(entry_id)
+    }
+
+    /// The bullets threaded to a collection, newest first.
+    pub fn threads_to(&self, collection_id: &str) -> Result<Vec<Entry>> {
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {ENTRY_COLUMNS} FROM entries
+             WHERE thread_id = ?1 AND deleted_at IS NULL
+             ORDER BY created_at DESC, id DESC"
+        ))?;
+        let rows = stmt
+            .query_map(params![collection_id], row_to_entry)?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
     }
 
     /// Swap a collection with its neighbour above (`up`) or below in the index.
@@ -368,6 +406,57 @@ mod tests {
         let survivor = j.get(&dated.id).unwrap();
         assert_eq!(survivor.collection_id, None);
         assert!(j.log(Place::collection(&c.id), "late", None).is_err());
+    }
+
+    #[test]
+    fn threads_point_bullets_at_a_collection() {
+        let mut j = journal();
+        let trip = j
+            .create_collection("trip to japan", CollectionKind::List)
+            .unwrap();
+        let other = j.create_collection("misc", CollectionKind::List).unwrap();
+        let day = j
+            .log(Place::day(d("2026-12-01")), "book the ryokan", None)
+            .unwrap()
+            .remove(0);
+        let later = j
+            .log(Place::day(d("2026-12-05")), "- rail pass prices", None)
+            .unwrap()
+            .remove(0);
+        j.set_thread(&day.id, Some(&trip.id)).unwrap();
+        let threaded = j.set_thread(&later.id, Some(&trip.id)).unwrap();
+        assert_eq!(threaded.thread_id.as_deref(), Some(trip.id.as_str()));
+
+        let here: Vec<_> = j
+            .threads_to(&trip.id)
+            .unwrap()
+            .into_iter()
+            .map(|e| e.text)
+            .collect();
+        assert_eq!(
+            here,
+            vec!["rail pass prices", "book the ryokan"],
+            "newest first"
+        );
+        assert!(j.threads_to(&other.id).unwrap().is_empty());
+
+        // A carried copy keeps the thread; cutting it removes it from the list.
+        let copy = j
+            .migrate(&day.id, Place::day(d("2026-12-06")), d("2026-12-06"))
+            .unwrap();
+        assert_eq!(copy.thread_id.as_deref(), Some(trip.id.as_str()));
+        j.set_thread(&later.id, None).unwrap();
+        assert_eq!(j.threads_to(&trip.id).unwrap().len(), 2, "original + copy");
+
+        // Not to its own page, not to a missing collection; cleared when the target goes.
+        let on_trip = j
+            .log(Place::collection(&trip.id), "visa?", None)
+            .unwrap()
+            .remove(0);
+        assert!(j.set_thread(&on_trip.id, Some(&trip.id)).is_err());
+        assert!(j.set_thread(&day.id, Some("nope")).is_err());
+        j.delete_collection(&trip.id).unwrap();
+        assert_eq!(j.get(&copy.id).unwrap().thread_id, None);
     }
 
     #[test]

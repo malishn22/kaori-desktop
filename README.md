@@ -19,6 +19,11 @@ Three logs and an index, switched from the tab bar:
   bullets, nested and migrated like any log), and habit trackers (a month grid of habits ×
   days; tap a square to tick it).
 
+**Threading:** any bullet can be threaded to a collection (its menu → Thread to a
+collection…): it shows a `→ name` link that opens the collection, and the collection lists
+the bullets threaded to it under "Threads here" — the paper method's page-number threads
+between scattered pages.
+
 An open task can be carried to today or a later day, to next month's list, or scheduled on a
 chosen day or month, or moved onto a collection; the original keeps a `>` (moved) or `<`
 (scheduled ahead) mark. A dated bullet that came from a collection shows its name.
