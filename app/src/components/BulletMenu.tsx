@@ -4,12 +4,16 @@ import { useCollections } from '../collections';
 import { addDays, addMonths, monthLabel, shortLabel, today } from '../dates';
 import { Menu, MenuDivider, MenuItem, Reveal, type Anchor } from './Menu';
 import { DatePicker, MonthPicker, ReminderPicker } from './Pickers';
+import { EXPLORE } from './Bullet';
+import { useSignifiers } from '../signifiers';
 
 export type Actions = {
   setState: (state: Entry['state']) => void;
   setKind: (kind: Kind) => void;
   togglePriority: () => void;
   toggleInspiration: () => void;
+  toggleExplore: () => void;
+  toggleSign: (signifierId: string) => void;
   migrate: (target: Place) => void;
   indent: () => void;
   outdent: () => void;
@@ -64,6 +68,7 @@ export function BulletMenu({
 }) {
   const [picking, setPicking] = useState<'day' | 'month' | 'collection' | 'remind' | null>(null);
   const { collections } = useCollections();
+  const { signifiers } = useSignifiers();
   const lists = collections.filter(
     (c) => c.kind === 'list' && !(entry.scope === 'collection' && entry.collectionId === c.id),
   );
@@ -169,6 +174,17 @@ export function BulletMenu({
       <MenuItem onClick={run(actions.toggleInspiration)} hint={entry.inspiration ? 'On' : '!'} on={entry.inspiration}>
         Idea
       </MenuItem>
+      <MenuItem onClick={run(actions.toggleExplore)} hint={entry.explore ? 'On' : EXPLORE} on={entry.explore}>
+        Explore
+      </MenuItem>
+      {signifiers.map((s) => {
+        const on = entry.signs.includes(s.id);
+        return (
+          <MenuItem key={s.id} onClick={run(() => actions.toggleSign(s.id))} hint={on ? 'On' : s.symbol} on={on}>
+            <span className="capitalize">{s.meaning}</span>
+          </MenuItem>
+        );
+      })}
       {!carried &&
         (['task', 'event', 'note', 'mood'] as Kind[])
           .filter((k) => k !== entry.kind)

@@ -49,7 +49,14 @@ export type Entry = {
   updatedAt: string;
   /** Local wall-clock time 'YYYY-MM-DDTHH:MM:SS', or null. */
   remindAt: string | null;
+  /** `?` signifier: something to explore. */
+  explore: boolean;
+  /** The user's own signifiers on it (ids). */
+  signs: string[];
 };
+
+/** A signifier the user defined (crates/core/src/model.rs). */
+export type Signifier = { id: string; symbol: string; meaning: string };
 
 export type Settings = { name: string; reminders: boolean };
 
@@ -101,6 +108,14 @@ export const api = {
   setState: (id: string, state: State) => invoke<Entry>('set_state', { id, state }),
   setPriority: (id: string, on: boolean) => invoke<Entry>('set_priority', { id, on }),
   setInspiration: (id: string, on: boolean) => invoke<Entry>('set_inspiration', { id, on }),
+  setExplore: (id: string, on: boolean) => invoke<Entry>('set_explore', { id, on }),
+  toggleSign: (id: string, signifierId: string) => invoke<Entry>('toggle_sign', { id, signifierId }),
+  signifiers: () => invoke<Signifier[]>('signifiers'),
+  addSignifier: (symbol: string, meaning: string) =>
+    invoke<Signifier>('add_signifier', { symbol, meaning }),
+  editSignifier: (id: string, symbol: string, meaning: string) =>
+    invoke<Signifier>('edit_signifier', { id, symbol, meaning }),
+  removeSignifier: (id: string) => invoke<void>('remove_signifier', { id }),
   indent: (id: string) => invoke<Entry>('indent', { id }),
   outdent: (id: string) => invoke<Entry>('outdent', { id }),
   reorder: (id: string, up: boolean) => invoke<Entry>('reorder', { id, up }),

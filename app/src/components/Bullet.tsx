@@ -1,6 +1,9 @@
 import type { Entry } from '../api';
 import { today } from '../dates';
 
+/** How the explore signifier (typed `? `) shows: the method draws an eye. */
+export const EXPLORE = '◉';
+
 type Shown = Pick<Entry, 'kind' | 'state' | 'scope' | 'logDate'>;
 
 /** An experience that has happened: marked so, or logged on a day already gone (the method

@@ -5,6 +5,7 @@ import { useCollections } from '../collections';
 import { askForReminders, phoneNotificationsAllowed, syncPhoneReminders } from '../phoneReminders';
 import { ErrorLine, PageHeader, SectionTitle } from '../components/Chrome';
 import { fieldClass } from '../components/Menu';
+import { KeySection } from '../components/KeySection';
 
 // Past this many characters the import box shows a summary instead of the text.
 const BIG = 2000;
@@ -86,6 +87,9 @@ export function SettingsPage({ back }: { back: () => void }) {
               Kaori → Notifications.
             </p>
           )}
+
+          <SectionTitle>Key</SectionTitle>
+          <KeySection onError={setError} />
 
           <SectionTitle>Import from the old Kaori</SectionTitle>
           <ImportSection />

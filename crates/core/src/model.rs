@@ -196,6 +196,20 @@ pub struct Entry {
     /// When to remind about this bullet: the user's local wall-clock time,
     /// `YYYY-MM-DDTHH:MM:SS`.
     pub remind_at: Option<String>,
+    /// `?` signifier: something to explore or look into.
+    pub explore: bool,
+    /// The user's own signifiers on this bullet (their ids, see [`Signifier`]).
+    pub signs: Vec<String>,
+}
+
+/// A signifier the user defined: a short symbol written in front of a bullet, and what it
+/// means. The built-in ones (`*` priority, `!` inspiration, `?` explore) aren't stored.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Signifier {
+    pub id: String,
+    pub symbol: String,
+    pub meaning: String,
 }
 
 impl Entry {

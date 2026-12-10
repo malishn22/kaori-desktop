@@ -172,11 +172,27 @@ const MIGRATIONS: &[&str] = &[
     CREATE INDEX entries_by_state ON entries (kind, state, log_date);
     CREATE INDEX entries_by_reminder ON entries (remind_at) WHERE remind_at IS NOT NULL;
     ",
+    // 6 — signifiers: the method's Explore (`?`, things to look into) beside priority and
+    // inspiration, and the user's own key (symbol + meaning). A bullet lists the ids of the
+    // custom signifiers it carries, as JSON.
+    "
+    ALTER TABLE entries ADD COLUMN explore INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE entries ADD COLUMN signs TEXT NOT NULL DEFAULT '[]';
+    CREATE TABLE signifiers (
+        id          TEXT PRIMARY KEY,
+        symbol      TEXT NOT NULL,
+        meaning     TEXT NOT NULL,
+        position    INTEGER NOT NULL,
+        created_at  TEXT NOT NULL,
+        updated_at  TEXT NOT NULL,
+        deleted_at  TEXT
+    );
+    ",
 ];
 
 pub(crate) const ENTRY_COLUMNS: &str = "id, kind, text, state, priority, inspiration, scope, \
      log_date, parent_id, position, links, collection_id, origin_id, source, created_at, \
-     updated_at, remind_at";
+     updated_at, remind_at, explore, signs";
 
 pub struct Journal {
     pub(crate) conn: Connection,
@@ -344,14 +360,21 @@ impl Journal {
     /// the bullets to `place`. With `parent_id`, top-level lines nest under that bullet.
     pub fn log(&mut self, place: Place, text: &str, parent_id: Option<&str>) -> Result<Vec<Entry>> {
         let place = place.normalized();
+        let key = self.signifiers()?;
+        let symbols: Vec<&str> = key.iter().map(|s| s.symbol.as_str()).collect();
         let tx = self.conn.transaction()?;
         // stack[d] = the last bullet created at depth d, i.e. the parent for depth d + 1.
         let mut stack: Vec<String> = Vec::new();
         let mut created = Vec::new();
         for line in text.lines() {
-            let Some(parsed) = parse_line(line) else {
+            let Some(parsed) = parse_line(line, &symbols) else {
                 continue;
             };
+            let signs: Vec<String> = parsed
+                .signs
+                .iter()
+                .filter_map(|sym| key.iter().find(|s| &s.symbol == sym).map(|s| s.id.clone()))
+                .collect();
             // A line can only nest one level deeper than the line before it.
             let depth = (parsed.depth as usize).min(stack.len());
             stack.truncate(depth);
@@ -368,6 +391,12 @@ impl Journal {
                 parent_id: parent,
             };
             let id = insert_entry(&tx, &new, parsed.state, None)?;
+            if parsed.explore || !signs.is_empty() {
+                tx.execute(
+                    "UPDATE entries SET explore = ?2, signs = ?3 WHERE id = ?1",
+                    params![id, parsed.explore, json_list(&signs)],
+                )?;
+            }
             stack.push(id.clone());
             created.push(id);
         }
@@ -433,6 +462,25 @@ impl Journal {
 
     pub fn set_inspiration(&mut self, id: &str, on: bool) -> Result<Entry> {
         self.touch(id, "inspiration = ?2", params![id, on])
+    }
+
+    pub fn set_explore(&mut self, id: &str, on: bool) -> Result<Entry> {
+        self.touch(id, "explore = ?2", params![id, on])
+    }
+
+    /// Put one of the user's signifiers on a bullet, or take it off if it's there.
+    pub fn toggle_sign(&mut self, id: &str, signifier_id: &str) -> Result<Entry> {
+        let entry = self.get(id)?;
+        if !self.signifiers()?.iter().any(|s| s.id == signifier_id) {
+            return Err(Error::NotFound(signifier_id.to_string()));
+        }
+        let mut signs = entry.signs;
+        if let Some(i) = signs.iter().position(|s| s == signifier_id) {
+            signs.remove(i);
+        } else {
+            signs.push(signifier_id.to_string());
+        }
+        self.touch(id, "signs = ?2", params![id, json_list(&signs)])
     }
 
     /// Nest a bullet under the sibling just above it (as that sibling's last child).
@@ -672,6 +720,11 @@ pub(crate) fn now() -> String {
     Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
+/// A list of ids as the JSON stored in a text column.
+pub(crate) fn json_list(ids: &[String]) -> String {
+    serde_json::to_string(ids).unwrap_or_else(|_| "[]".into())
+}
+
 pub(crate) fn new_id() -> String {
     uuid::Uuid::now_v7().to_string()
 }
@@ -754,7 +807,8 @@ pub(crate) fn insert_entry(
     tx.execute(
         &format!(
             "INSERT INTO entries ({ENTRY_COLUMNS})
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, NULL, ?14, ?14, NULL)"
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, NULL, ?14, ?14, NULL,
+                     ?15, ?16)"
         ),
         params![
             id,
@@ -771,6 +825,9 @@ pub(crate) fn insert_entry(
             collection_id,
             origin.map(|o| o.id.clone()),
             ts,
+            // A carried copy keeps its signifiers.
+            origin.is_some_and(|o| o.explore),
+            json_list(origin.map_or(&[][..], |o| &o.signs)),
         ],
     )?;
     Ok(id)
@@ -810,6 +867,8 @@ pub(crate) fn row_to_entry(row: &Row) -> rusqlite::Result<Entry> {
         created_at: row.get(14)?,
         updated_at: row.get(15)?,
         remind_at: row.get(16)?,
+        explore: row.get(17)?,
+        signs: serde_json::from_str(&row.get::<_, String>(18)?).unwrap_or_default(),
     })
 }
 

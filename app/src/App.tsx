@@ -3,6 +3,7 @@ import { monthStart, today } from './dates';
 import { CollectionsProvider } from './collections';
 import { ComposerProvider, useComposerState } from './composer';
 import { SettingsProvider } from './settings';
+import { SignifiersProvider } from './signifiers';
 import { syncPhoneReminders } from './phoneReminders';
 import { installBackButton, useBack } from './back';
 import { BottomBar, type Page } from './components/BottomBar';
@@ -16,11 +17,13 @@ import { SettingsPage } from './pages/SettingsPage';
 export function App() {
   return (
     <SettingsProvider>
-      <CollectionsProvider>
-        <ComposerProvider>
-          <Frame />
-        </ComposerProvider>
-      </CollectionsProvider>
+      <SignifiersProvider>
+        <CollectionsProvider>
+          <ComposerProvider>
+            <Frame />
+          </ComposerProvider>
+        </CollectionsProvider>
+      </SignifiersProvider>
     </SettingsProvider>
   );
 }

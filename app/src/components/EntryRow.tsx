@@ -3,6 +3,8 @@ import type { Entry } from '../api';
 import type { Anchor } from './Menu';
 import { Bullet } from './Bullet';
 import { LinkedText } from './LinkedText';
+import { useSignifiers } from '../signifiers';
+import { EXPLORE } from './Bullet';
 import { useLongPress } from '../longPress';
 
 type Props = {
@@ -55,6 +57,15 @@ export function EntryRow({
     if (draft.trim() && draft.trim() !== entry.text) onEdit(draft);
   }
 
+  // Signifiers in front of the bullet: the method's own, then the user's.
+  const { byId } = useSignifiers();
+  const marks = [
+    entry.priority && { symbol: '*', meaning: 'priority' },
+    entry.inspiration && { symbol: '!', meaning: 'inspiration' },
+    entry.explore && { symbol: EXPLORE, meaning: 'explore' },
+    ...entry.signs.map((id) => byId.get(id)),
+  ].filter((m): m is { symbol: string; meaning: string } => !!m);
+
   const faded = entry.state !== 'open';
   const textTone = faded ? 'text-ink4' : entry.kind === 'task' ? 'text-ink' : 'text-ink2';
 
@@ -71,8 +82,11 @@ export function EntryRow({
         }`}
         style={{ paddingLeft: 2 + entry.depth * 18 }}
       >
-        <span className="w-2.5 shrink-0 pt-px text-right text-[12px] text-accent" aria-hidden>
-          {entry.priority ? '*' : entry.inspiration ? '!' : ''}
+        <span
+          className="min-w-2.5 shrink-0 whitespace-nowrap pt-px text-right text-[12px] text-accent"
+          title={marks.map((m) => m.meaning).join(', ') || undefined}
+        >
+          {marks.map((m) => m.symbol).join('')}
         </span>
         <Bullet entry={entry} onToggle={onToggle} />
         {editing ? (

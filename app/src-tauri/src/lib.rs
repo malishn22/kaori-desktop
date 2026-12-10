@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use chrono::{Local, NaiveDate, NaiveDateTime};
 use kaori_core::{
     Collection, CollectionKind, CollectionSummary, Entry, HabitMark, ImportReport, Journal, Kind,
-    Place, Settings, SettingsPatch, State,
+    Place, Settings, SettingsPatch, Signifier, State,
 };
 use tauri::Manager;
 
@@ -155,6 +155,41 @@ fn set_inspiration(db: tauri::State<Db>, id: String, on: bool) -> CmdResult<Entr
 }
 
 #[tauri::command]
+fn set_explore(db: tauri::State<Db>, id: String, on: bool) -> CmdResult<Entry> {
+    with(&db, |j| j.set_explore(&id, on))
+}
+
+#[tauri::command]
+fn toggle_sign(db: tauri::State<Db>, id: String, signifier_id: String) -> CmdResult<Entry> {
+    with(&db, |j| j.toggle_sign(&id, &signifier_id))
+}
+
+#[tauri::command]
+fn signifiers(db: tauri::State<Db>) -> CmdResult<Vec<Signifier>> {
+    with(&db, |j| j.signifiers())
+}
+
+#[tauri::command]
+fn add_signifier(db: tauri::State<Db>, symbol: String, meaning: String) -> CmdResult<Signifier> {
+    with(&db, |j| j.add_signifier(&symbol, &meaning))
+}
+
+#[tauri::command]
+fn edit_signifier(
+    db: tauri::State<Db>,
+    id: String,
+    symbol: String,
+    meaning: String,
+) -> CmdResult<Signifier> {
+    with(&db, |j| j.edit_signifier(&id, &symbol, &meaning))
+}
+
+#[tauri::command]
+fn remove_signifier(db: tauri::State<Db>, id: String) -> CmdResult<()> {
+    with(&db, |j| j.remove_signifier(&id))
+}
+
+#[tauri::command]
 fn indent(db: tauri::State<Db>, id: String) -> CmdResult<Entry> {
     with(&db, |j| j.indent(&id))
 }
@@ -265,6 +300,12 @@ pub fn run() {
             set_state,
             set_priority,
             set_inspiration,
+            set_explore,
+            toggle_sign,
+            signifiers,
+            add_signifier,
+            edit_signifier,
+            remove_signifier,
             indent,
             outdent,
             reorder,

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { BULLET_CHIPS, keyLines, useComposerState, type ComposerConfig } from '../composer';
+import { useSignifiers } from '../signifiers';
 
 export type Page = 'daily' | 'monthly' | 'future' | 'index';
 
@@ -60,6 +61,7 @@ function Composer({ config, close }: { config: ComposerConfig; close: () => void
   const [chip, setChip] = useState(chips[0].id);
   const [text, setText] = useState('');
   const ref = useRef<HTMLTextAreaElement>(null);
+  const { signifiers } = useSignifiers();
 
   useEffect(() => ref.current?.focus(), []);
   // A page with different chips (e.g. the index) starts from its own first chip.
@@ -67,7 +69,7 @@ function Composer({ config, close }: { config: ComposerConfig; close: () => void
 
   async function send() {
     if (!text.trim()) return;
-    const body = bullets ? keyLines(text, chip) : text.trim();
+    const body = bullets ? keyLines(text, chip, signifiers.map((s) => s.symbol)) : text.trim();
     if (await config.submit(body, chip)) {
       setText('');
       ref.current?.focus();

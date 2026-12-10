@@ -60,15 +60,18 @@ const KEY: Record<string, string> = { task: '', event: 'o ', note: '- ', mood: '
 
 /**
  * Apply the chosen kind to lines that don't spell out their own key. Signifiers come first
- * (`* - idea`), so look for a typed key after them.
+ * (`* - idea`, or one of the user's own `symbols`), so look for a typed key after them.
  */
-export function keyLines(text: string, kind: string): string {
+export function keyLines(text: string, kind: string, symbols: string[] = []): string {
+  const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const marks = ['*', '!', '?', ...symbols].map(escape).join('|');
+  const leading = new RegExp(`^(?:(?:${marks}) )*`);
   return text
     .split('\n')
     .map((line) => {
       const indent = line.match(/^\s*/)![0];
       const body = line.slice(indent.length);
-      const signifiers = body.match(/^(?:[*!] )*/)![0];
+      const signifiers = body.match(leading)![0];
       const rest = body.slice(signifiers.length);
       if (!rest || /^[-ox=] /.test(rest)) return line;
       return indent + signifiers + (KEY[kind] ?? '') + rest;

@@ -54,7 +54,9 @@ The bullets follow the method's current names: **actions** (what was "tasks"),
 | =      | mood or feeling                          | `= calm after the walk` |
 | ~~text~~ | no longer relevant                     | (menu)            |
 
-Signifiers go in front: `* ` priority, `! ` inspiration (`* x renew passport`). Indent a line
+Signifiers go in front: `* ` priority, `! ` inspiration, `? ` explore (shown ◉: something to
+look into), and any you define yourself in Settings → Key, each a symbol followed by a space
+(`* x renew passport`, `$ pay rent`). They are also toggled from the bullet's menu. Indent a line
 by two spaces to nest it; pasting several lines logs them all. The + in the bottom bar opens
 the composer, whose Action / Experience / Note / Mood chips pick the type for you.
 

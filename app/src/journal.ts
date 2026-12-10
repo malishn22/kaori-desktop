@@ -86,6 +86,8 @@ export function useActions(run: Run, clear: () => void) {
       setKind: (kind) => void run(() => api.setKind(e.id, kind)),
       togglePriority: () => void run(() => api.setPriority(e.id, !e.priority)),
       toggleInspiration: () => void run(() => api.setInspiration(e.id, !e.inspiration)),
+      toggleExplore: () => void run(() => api.setExplore(e.id, !e.explore)),
+      toggleSign: (signifierId) => void run(() => api.toggleSign(e.id, signifierId)),
       migrate: (target) => void run(() => api.migrate(e.id, target, today())).then(clear),
       indent: () => void run(() => api.indent(e.id)),
       outdent: () => void run(() => api.outdent(e.id)),
