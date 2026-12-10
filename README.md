@@ -39,24 +39,30 @@ duplicating anything.
 
 Everything is logged with **rapid logging**:
 
-| Bullet | Meaning                     | Type it as      |
-| ------ | --------------------------- | --------------- |
-| •      | task                        | `call the bank` |
-| ✓      | task, done                  | `x call the bank` |
-| ›      | task, migrated to a later day | (action)      |
-| ‹      | task, scheduled for a future date | (action)  |
-| ○      | event                       | `o dentist 14:00` |
-| –      | note                        | `- felt rested` |
-| ~~text~~ | no longer relevant        | (action)        |
+The bullets follow the method's current names: **actions** (what was "tasks"),
+**experiences** (what was "events"), **notes**, and **moods**, the fourth core bullet.
+
+| Bullet | Meaning                                  | Type it as        |
+| ------ | ---------------------------------------- | ----------------- |
+| •      | action                                   | `call the bank`   |
+| ✓      | action, done                             | `x call the bank` |
+| ›      | action, migrated to a later day          | (menu)            |
+| ‹      | action, scheduled for a future date      | (menu)            |
+| ○      | experience                               | `o dentist 14:00` |
+| ●      | experience that happened (or on a past day) | (tap the ○)    |
+| –      | note                                     | `- felt rested`   |
+| =      | mood or feeling                          | `= calm after the walk` |
+| ~~text~~ | no longer relevant                     | (menu)            |
 
 Signifiers go in front: `* ` priority, `! ` inspiration (`* x renew passport`). Indent a line
 by two spaces to nest it; pasting several lines logs them all. The + in the bottom bar opens
-the composer, whose Task / Event / Note chips pick the type for you.
+the composer, whose Action / Experience / Note / Mood chips pick the type for you.
 
-Tap a task's bullet to tick it, tap any text to edit it. Everything else is in the bullet's
-menu: long-press it (phone) or right-click it (desktop).
+Tap an action's bullet to tick it (an experience's to mark it happened), tap any text to edit
+it. Everything else is in the bullet's menu: long-press it (phone) or right-click it
+(desktop).
 
-Open tasks left behind always get a decision: carry them
+Open actions left behind always get a decision: carry them
 forward (`>`), schedule them (`<`), finish them, or strike them.
 
 Keyboard (with a bullet focused): `x` complete · `.` menu · `Enter` edit ·

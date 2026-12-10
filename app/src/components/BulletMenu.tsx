@@ -19,7 +19,12 @@ export type Actions = {
   remove: () => void;
 };
 
-const KIND_LABEL: Record<Kind, string> = { task: 'a task', event: 'an event', note: 'a note' };
+const KIND_LABEL: Record<Kind, string> = {
+  task: 'an action',
+  event: 'an experience',
+  note: 'a note',
+  mood: 'a mood',
+};
 
 /** Where a task can be carried from where it is: always somewhere later. A collection's
  * bullets were never dated, so from a collection any day works. */
@@ -77,6 +82,13 @@ export function BulletMenu({
           {entry.state === 'done' ? 'Reopen' : 'Mark done'}
         </MenuItem>
       )}
+      {entry.kind === 'event' &&
+        entry.state !== 'irrelevant' &&
+        !(entry.scope === 'day' && entry.logDate < today()) && (
+          <MenuItem onClick={run(() => actions.setState(entry.state === 'done' ? 'open' : 'done'))}>
+            {entry.state === 'done' ? 'Not happened yet' : 'It happened'}
+          </MenuItem>
+        )}
       {!carried && (
         <MenuItem
           onClick={run(() => actions.setState(entry.state === 'irrelevant' ? 'open' : 'irrelevant'))}
@@ -158,7 +170,7 @@ export function BulletMenu({
         Idea
       </MenuItem>
       {!carried &&
-        (['task', 'event', 'note'] as Kind[])
+        (['task', 'event', 'note', 'mood'] as Kind[])
           .filter((k) => k !== entry.kind)
           .map((k) => (
             <MenuItem key={k} onClick={run(() => actions.setKind(k))}>

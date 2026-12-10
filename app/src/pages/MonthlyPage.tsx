@@ -45,7 +45,7 @@ export function MonthlyPage({
   useComposer(
     useMemo(
       () => ({
-        placeholder: `Add to ${monthLabel(month, false)}'s tasks`,
+        placeholder: `Add to ${monthLabel(month, false)}'s actions`,
         submit: (text: string) => run(() => api.log({ scope: 'month', date: month }, text)),
       }),
       [month, run],
@@ -119,14 +119,14 @@ export function MonthlyPage({
             </section>
 
             <section>
-              <SectionTitle>Tasks</SectionTitle>
+              <SectionTitle>Actions</SectionTitle>
               {isCurrent && carried.length > 0 && (
                 <Earlier count={carried.length} label="from earlier months">
                   <EntryList entries={carried} flat meta={(e) => monthLabel(e.logDate, false)} {...list} />
                 </Earlier>
               )}
               {tasks.length === 0 ? (
-                <Empty>No tasks for this month yet.</Empty>
+                <Empty>No actions for this month yet.</Empty>
               ) : (
                 <EntryList entries={tasks} {...list} />
               )}

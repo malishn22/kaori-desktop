@@ -131,6 +131,47 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE entries ADD COLUMN reminded_at TEXT;
     CREATE INDEX entries_by_reminder ON entries (remind_at) WHERE remind_at IS NOT NULL;
     ",
+    // 5 — the fourth core bullet, mood (`=`). The kind CHECK can't be widened in place, so
+    // `entries` is rebuilt; every column and row is carried over as is.
+    "
+    CREATE TABLE entries_v5 (
+        id            TEXT PRIMARY KEY,
+        kind          TEXT NOT NULL CHECK (kind IN ('task', 'event', 'note', 'mood')),
+        text          TEXT NOT NULL,
+        state         TEXT NOT NULL
+                      CHECK (state IN ('open', 'done', 'migrated', 'scheduled', 'irrelevant')),
+        priority      INTEGER NOT NULL DEFAULT 0,
+        inspiration   INTEGER NOT NULL DEFAULT 0,
+        scope         TEXT NOT NULL DEFAULT 'day'
+                      CHECK (scope IN ('day', 'month', 'collection')),
+        log_date      TEXT NOT NULL,
+        parent_id     TEXT REFERENCES entries (id),
+        position      INTEGER NOT NULL,
+        links         TEXT NOT NULL DEFAULT '{}',
+        collection_id TEXT REFERENCES collections (id),
+        origin_id     TEXT REFERENCES entries (id),
+        source        TEXT,
+        created_at    TEXT NOT NULL,
+        updated_at    TEXT NOT NULL,
+        deleted_at    TEXT,
+        remind_at     TEXT,
+        reminded_at   TEXT,
+        CHECK (scope <> 'collection' OR collection_id IS NOT NULL)
+    );
+    INSERT INTO entries_v5 (id, kind, text, state, priority, inspiration, scope, log_date,
+                            parent_id, position, links, collection_id, origin_id, source,
+                            created_at, updated_at, deleted_at, remind_at, reminded_at)
+        SELECT id, kind, text, state, priority, inspiration, scope, log_date,
+               parent_id, position, links, collection_id, origin_id, source,
+               created_at, updated_at, deleted_at, remind_at, reminded_at
+        FROM entries;
+    DROP TABLE entries;
+    ALTER TABLE entries_v5 RENAME TO entries;
+    CREATE INDEX entries_by_place ON entries (scope, log_date, parent_id, position);
+    CREATE INDEX entries_by_collection ON entries (collection_id, parent_id, position);
+    CREATE INDEX entries_by_state ON entries (kind, state, log_date);
+    CREATE INDEX entries_by_reminder ON entries (remind_at) WHERE remind_at IS NOT NULL;
+    ",
 ];
 
 pub(crate) const ENTRY_COLUMNS: &str = "id, kind, text, state, priority, inspiration, scope, \
@@ -1139,6 +1180,63 @@ pub(crate) mod tests {
         let e = log_day(&mut j, "2026-12-09", "x finished");
         let note = j.set_kind(&e[0].id, Kind::Note).unwrap();
         assert_eq!((note.kind, note.state), (Kind::Note, State::Open));
+    }
+
+    #[test]
+    fn moods_are_logged_and_only_open_or_struck() {
+        let mut j = journal();
+        let e = log_day(&mut j, "2026-12-09", "= tired but calm");
+        assert_eq!(
+            (e[0].kind, e[0].text.as_str()),
+            (Kind::Mood, "tired but calm")
+        );
+        for state in [State::Done, State::Migrated, State::Scheduled] {
+            assert!(j.set_state(&e[0].id, state).is_err(), "{state:?}");
+        }
+        assert_eq!(
+            j.set_state(&e[0].id, State::Irrelevant).unwrap().state,
+            State::Irrelevant
+        );
+        let moved = j.migrate(&e[0].id, Place::day(d("2026-12-10")), d("2026-12-09"));
+        assert!(moved.is_err(), "moods aren't carried");
+    }
+
+    #[test]
+    fn an_experience_can_be_marked_as_happened() {
+        let mut j = journal();
+        let e = log_day(&mut j, "2026-12-09", "o lunch with Sam");
+        let done = j.set_state(&e[0].id, State::Done).unwrap();
+        assert_eq!((done.kind, done.state), (Kind::Event, State::Done));
+        assert!(j.set_state(&e[0].id, State::Migrated).is_err());
+        let note = j.set_kind(&e[0].id, Kind::Note).unwrap();
+        assert_eq!(note.state, State::Open, "a note can't be done");
+    }
+
+    #[test]
+    fn upgrading_to_the_mood_schema_keeps_every_bullet() {
+        // A database as the app left it before moods (schema v4), with a bullet in it.
+        let conn = Connection::open_in_memory().unwrap();
+        for sql in &MIGRATIONS[..4] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 4).unwrap();
+        conn.execute(
+            "INSERT INTO entries (id, kind, text, state, scope, log_date, position, created_at,
+                                  updated_at, remind_at)
+             VALUES ('a', 'task', 'old task', 'open', 'day', '2026-12-01', 0, 't', 't',
+                     '2026-12-01T09:00:00')",
+            [],
+        )
+        .unwrap();
+        let mut j = Journal::init(conn).unwrap();
+        let old = j.day(d("2026-12-01")).unwrap();
+        assert_eq!(old[0].text, "old task");
+        assert_eq!(old[0].remind_at.as_deref(), Some("2026-12-01T09:00:00"));
+        assert_eq!(
+            log_day(&mut j, "2026-12-01", "= fine")[0].kind,
+            Kind::Mood,
+            "the new kind is accepted"
+        );
     }
 
     #[test]

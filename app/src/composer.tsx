@@ -49,13 +49,14 @@ export function useComposer(config: ComposerConfig | null) {
 }
 
 export const BULLET_CHIPS: Chip[] = [
-  { id: 'task', label: '• Task' },
-  { id: 'event', label: '○ Event' },
+  { id: 'task', label: '• Action' },
+  { id: 'event', label: '○ Experience' },
   { id: 'note', label: '– Note' },
+  { id: 'mood', label: '= Mood' },
 ];
 
 // The rapid-log key the core's parser reads (crates/core/src/parse.rs). A task has none.
-const KEY: Record<string, string> = { task: '', event: 'o ', note: '- ' };
+const KEY: Record<string, string> = { task: '', event: 'o ', note: '- ', mood: '= ' };
 
 /**
  * Apply the chosen kind to lines that don't spell out their own key. Signifiers come first
@@ -69,7 +70,7 @@ export function keyLines(text: string, kind: string): string {
       const body = line.slice(indent.length);
       const signifiers = body.match(/^(?:[*!] )*/)![0];
       const rest = body.slice(signifiers.length);
-      if (!rest || /^[-ox] /.test(rest)) return line;
+      if (!rest || /^[-ox=] /.test(rest)) return line;
       return indent + signifiers + (KEY[kind] ?? '') + rest;
     })
     .join('\n');

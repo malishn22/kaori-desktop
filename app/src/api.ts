@@ -2,7 +2,8 @@
 // kaori-core Journal method; the shapes match kaori-core's model.rs (camelCase on the wire).
 import { invoke } from '@tauri-apps/api/core';
 
-export type Kind = 'task' | 'event' | 'note';
+// The method's names: task = action, event = experience; plus note and mood.
+export type Kind = 'task' | 'event' | 'note' | 'mood';
 export type State = 'open' | 'done' | 'migrated' | 'scheduled' | 'irrelevant';
 export type Scope = 'day' | 'month' | 'collection';
 

@@ -1,7 +1,8 @@
 use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
 
-/// What a bullet records. Bullet Journal's three core bullet types.
+/// What a bullet records: the Bullet Journal's four core bullets. The method now calls them
+/// action (`Task`), experience (`Event`), note and mood; the stored names stay `task`/`event`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -11,9 +12,11 @@ pub enum Kind {
     Event,
     /// `–` information worth keeping.
     Note,
+    /// `=` a mood or feeling.
+    Mood,
 }
 
-/// Where a bullet stands. Only tasks move beyond `Open`/`Irrelevant`.
+/// Where a bullet stands. Only actions are carried (migrated/scheduled); see [`State::allowed_for`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum State {
@@ -34,6 +37,7 @@ impl Kind {
             Kind::Task => "task",
             Kind::Event => "event",
             Kind::Note => "note",
+            Kind::Mood => "mood",
         }
     }
 
@@ -42,6 +46,7 @@ impl Kind {
             "task" => Some(Kind::Task),
             "event" => Some(Kind::Event),
             "note" => Some(Kind::Note),
+            "mood" => Some(Kind::Mood),
             _ => None,
         }
     }
@@ -69,9 +74,14 @@ impl State {
         }
     }
 
-    /// Whether a bullet of `kind` may be in this state.
+    /// Whether a bullet of `kind` may be in this state. Actions take every state; an
+    /// experience can also be `Done` (it happened); notes and moods are open or struck.
     pub fn allowed_for(self, kind: Kind) -> bool {
-        matches!(self, State::Open | State::Irrelevant) || kind == Kind::Task
+        match self {
+            State::Open | State::Irrelevant => true,
+            State::Done => matches!(kind, Kind::Task | Kind::Event),
+            State::Migrated | State::Scheduled => kind == Kind::Task,
+        }
     }
 }
 

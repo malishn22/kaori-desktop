@@ -3,8 +3,8 @@
 //! A line is `[indent][signifiers][bullet key]text`:
 //! - indent: leading spaces/tabs, 2 spaces or 1 tab per level → nesting depth
 //! - signifiers, in any order: `* ` priority, `! ` inspiration
-//! - bullet key: `- ` note, `o ` event, `x ` done task; no key means an open task, since
-//!   tasks are what gets logged most
+//! - bullet key: `- ` note, `o ` experience (event), `= ` mood, `x ` done action (task); no
+//!   key means an open action, since actions are what gets logged most
 //!
 //! The keys need a following space so ordinary words aren't eaten: `ok then` is a task
 //! reading "ok then", `o meeting` is an event.
@@ -46,6 +46,8 @@ pub fn parse_line(line: &str) -> Option<ParsedLine> {
         (Kind::Note, State::Open, r)
     } else if let Some(r) = rest.strip_prefix("o ") {
         (Kind::Event, State::Open, r)
+    } else if let Some(r) = rest.strip_prefix("= ") {
+        (Kind::Mood, State::Open, r)
     } else if let Some(r) = rest.strip_prefix("x ") {
         (Kind::Task, State::Done, r)
     } else {
@@ -101,6 +103,11 @@ mod tests {
     fn bullet_keys() {
         assert_eq!(p("- the sky was pink").kind, Kind::Note);
         assert_eq!(p("o dentist 14:00").kind, Kind::Event);
+        let mood = p("= calm after the walk");
+        assert_eq!(
+            (mood.kind, mood.text.as_str()),
+            (Kind::Mood, "calm after the walk")
+        );
         let done = p("x file taxes");
         assert_eq!((done.kind, done.state), (Kind::Task, State::Done));
         assert_eq!(done.text, "file taxes");
@@ -111,6 +118,7 @@ mod tests {
         assert_eq!(p("ok then").text, "ok then");
         assert_eq!(p("ok then").kind, Kind::Task);
         assert_eq!(p("-5 degrees").kind, Kind::Task);
+        assert_eq!(p("=5 points").kind, Kind::Task);
         assert_eq!(p("xylophone").text, "xylophone");
     }
 

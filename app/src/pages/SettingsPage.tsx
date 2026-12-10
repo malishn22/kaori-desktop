@@ -230,7 +230,7 @@ function Report({ report }: { report: ImportReport }) {
   const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
   const lines = [
     `${plural(report.notes, 'note')}, turned into ${plural(report.bullets, 'bullet')} with the task lists`,
-    plural(report.tasks, 'task'),
+    plural(report.tasks, 'action'),
     plural(report.collections, 'collection'),
     `${plural(report.habits, 'habit')}, ${plural(report.habitTicks, 'ticked day')}`,
   ];
