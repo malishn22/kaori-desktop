@@ -7,7 +7,10 @@ rules, its storage — and a Tauri 2 app puts one UI on top of it for every plat
 
 Three logs and an index, switched from the tab bar:
 
-- **Daily** — one day's bullets. Today also lists open tasks left on earlier days.
+- **Daily** — one day's bullets. Today also lists open actions left on earlier days, and
+  offers the method's two daily reflections: **morning** (decide on each action still open
+  from earlier days, then set up today) and **evening** (tick what got done, carry or let go
+  of what's left, write down what's on your mind and how you feel).
 - **Monthly** — a calendar of the month's days with the events logged on each and a count of
   everything else (tap a day to open it), the month's task list, and below them everything
   logged on the month's days, day by day. On the current month, open tasks left on earlier

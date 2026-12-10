@@ -5,6 +5,7 @@ import { useLogPage } from '../journal';
 import { useComposer } from '../composer';
 import { EntryList } from '../components/EntryList';
 import { Earlier, Empty, ErrorLine, PageHeader } from '../components/Chrome';
+import { DailyReflection, type DailyMode } from '../components/DailyReflection';
 
 // The daily log: one day's bullets, and — on today — the open tasks left behind on earlier
 // days, folded into one line until opened.
@@ -12,6 +13,9 @@ export function DailyPage({ date, setDate }: { date: string; setDate: (d: string
   const [entries, setEntries] = useState<Entry[]>([]);
   const [carried, setCarried] = useState<Entry[]>([]);
   const isToday = date === today();
+  // The open reflection, if any. Morning before 15:00, evening after (both can be opened).
+  const [reflecting, setReflecting] = useState<DailyMode | null>(null);
+  const suggested: DailyMode = new Date().getHours() < 15 ? 'morning' : 'evening';
 
   const reload = useCallback(async () => {
     const [day, old] = await Promise.all([
@@ -48,6 +52,25 @@ export function DailyPage({ date, setDate }: { date: string; setDate: (d: string
       />
       <main className="flex-1 overflow-y-auto">
         <div className="column px-3 py-2">
+          {isToday && (
+            <div className="mb-2 flex gap-2 text-[13px]">
+              {(['morning', 'evening'] as DailyMode[]).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={(ev) => {
+                    ev.stopPropagation();
+                    setReflecting(m);
+                  }}
+                  className={`rounded-full px-3 py-1 pointer-coarse:py-1.5 ${
+                    m === suggested ? 'bg-field text-ink2' : 'text-ink4 hover:text-ink3'
+                  }`}
+                >
+                  {m === 'morning' ? '☀ Morning reflection' : '☾ Evening reflection'}
+                </button>
+              ))}
+            </div>
+          )}
           {isToday && carried.length > 0 && (
             <Earlier count={carried.length} label="from earlier">
               <EntryList entries={carried} flat meta={(e) => shortLabel(e.logDate)} {...list} />
@@ -61,6 +84,16 @@ export function DailyPage({ date, setDate }: { date: string; setDate: (d: string
         </div>
       </main>
       <ErrorLine error={error} onClose={() => setError(null)} />
+      {reflecting && (
+        <DailyReflection
+          mode={reflecting}
+          date={date}
+          earlier={carried}
+          today={entries}
+          run={run}
+          onClose={() => setReflecting(null)}
+        />
+      )}
     </div>
   );
 }
