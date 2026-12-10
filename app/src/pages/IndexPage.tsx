@@ -4,6 +4,7 @@ import { useCollections } from '../collections';
 import { useComposer } from '../composer';
 import { Empty, ErrorLine, HeaderButton, PageHeader } from '../components/Chrome';
 import { Menu, MenuItem, type Anchor } from '../components/Menu';
+import { useLongPress } from '../longPress';
 
 // The index: every collection in the order the user keeps them. New ones come from the +.
 export function IndexPage({
@@ -16,6 +17,7 @@ export function IndexPage({
   const { collections, refresh } = useCollections();
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ c: CollectionSummary; i: number; at: Anchor } | null>(null);
+  const press = useLongPress<{ c: CollectionSummary; i: number }>((at, x) => setMenu({ ...x, at }));
 
   useEffect(() => {
     refresh().catch((e) => setError(String(e)));
@@ -83,10 +85,7 @@ export function IndexPage({
                   <button
                     type="button"
                     onClick={() => open(c.id)}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      setMenu({ c, i, at: { x: e.clientX, y: e.clientY } });
-                    }}
+                    {...press({ c, i })}
                     className="no-callout flex w-full items-baseline justify-between gap-3 rounded-md px-1 py-2 text-left hover:bg-field/60"
                   >
                     <span className="truncate text-[14px] text-ink xl:text-[15px]">{c.name}</span>

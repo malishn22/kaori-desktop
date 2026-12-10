@@ -3,6 +3,7 @@ import { api, type Entry } from '../api';
 import type { Run } from '../journal';
 import { addMonths, calendarDay, daysOfMonth, monthLabel, monthStart, today } from '../dates';
 import { Menu, MenuDivider, MenuField, MenuItem, fieldClass, type Anchor } from './Menu';
+import { useLongPress } from '../longPress';
 
 // A month of a habit tracker: habits down the side, the month's days across, a filled dot for
 // each day a habit was kept. Tap a dot to tick it; long-press or right-click a habit to rename
@@ -12,6 +13,7 @@ export function HabitGrid({ collectionId, habits, run }: { collectionId: string;
   const [month, setMonth] = useState(() => monthStart(t));
   const [marks, setMarks] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<{ habit: Entry; at: Anchor } | null>(null);
+  const press = useLongPress<Entry>((at, habit) => setMenu({ habit, at }));
   const days = useMemo(() => daysOfMonth(month), [month]);
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -75,10 +77,7 @@ export function HabitGrid({ collectionId, habits, run }: { collectionId: string;
               <tr key={h.id}>
                 <th className="sticky left-0 z-10 max-w-32 bg-bg pr-2 text-left font-normal">
                   <span
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      setMenu({ habit: h, at: { x: e.clientX, y: e.clientY } });
-                    }}
+                    {...press(h)}
                     className="no-callout block truncate text-[13px] text-ink"
                   >
                     {h.text}

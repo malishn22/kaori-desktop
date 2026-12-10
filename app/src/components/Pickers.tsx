@@ -24,7 +24,7 @@ function Arrow({ label, onClick, children }: { label: string; onClick: () => voi
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="flex size-7 items-center justify-center rounded-full text-[16px] text-ink3 hover:bg-field hover:text-ink"
+      className="flex size-7 items-center justify-center rounded-full text-[16px] text-ink3 hover:bg-field hover:text-ink pointer-coarse:size-10 pointer-coarse:text-[20px]"
     >
       {children}
     </button>
@@ -77,7 +77,7 @@ export function DatePicker({
               type="button"
               disabled={!!min && d < min}
               onClick={() => onPick(d)}
-              className={`mx-auto flex size-8 items-center justify-center rounded-full text-[13px] tabular-nums ${
+              className={`mx-auto flex size-8 items-center pointer-coarse:size-10 pointer-coarse:text-[14px] justify-center rounded-full text-[13px] tabular-nums ${
                 d === value
                   ? 'bg-accent text-on-accent'
                   : d === t
@@ -119,7 +119,7 @@ export function MonthPicker({ min, onPick }: { min?: string; onPick: (month: str
               type="button"
               disabled={!!min && key < min}
               onClick={() => onPick(key)}
-              className="rounded-lg py-2 text-[13px] text-ink2 hover:bg-field disabled:cursor-default disabled:bg-transparent disabled:text-ink4/50"
+              className="rounded-lg py-2 text-[13px] text-ink2 hover:bg-field pointer-coarse:py-3.5 pointer-coarse:text-[14px] disabled:cursor-default disabled:bg-transparent disabled:text-ink4/50"
             >
               {fromKey(key).toLocaleDateString(undefined, { month: 'short' })}
             </button>
@@ -180,8 +180,10 @@ function Stepper({
       }}
       onPointerUp={stop}
       onPointerLeave={stop}
+      onPointerCancel={stop}
+      onContextMenu={(e) => e.preventDefault()}
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && bump(dir)}
-      className="flex size-7 items-center justify-center rounded-full text-[15px] text-ink3 hover:bg-field hover:text-ink"
+      className="flex size-7 items-center justify-center rounded-full text-[15px] text-ink3 hover:bg-field hover:text-ink pointer-coarse:size-11 pointer-coarse:text-[20px]"
     >
       {glyph}
     </button>
@@ -190,7 +192,7 @@ function Stepper({
   return (
     <div className="flex items-center gap-0.5" aria-label={label}>
       {arrow(-1, '‹')}
-      <span className="w-7 text-center text-[15px] tabular-nums text-ink">{pad(value)}</span>
+      <span className="w-7 text-center text-[15px] tabular-nums text-ink pointer-coarse:w-9 pointer-coarse:text-[18px]">{pad(value)}</span>
       {arrow(1, '›')}
     </div>
   );
@@ -238,7 +240,7 @@ export function ReminderPicker({
             key={label}
             type="button"
             onClick={f}
-            className="rounded-full bg-field px-2.5 py-1 text-[12px] text-ink3 hover:text-ink"
+            className="rounded-full bg-field px-2.5 py-1 text-[12px] text-ink3 hover:text-ink pointer-coarse:px-3.5 pointer-coarse:py-2 pointer-coarse:text-[13px]"
           >
             {label}
           </button>
@@ -248,7 +250,7 @@ export function ReminderPicker({
         <button
           type="button"
           onClick={() => onSet(`${date}T${pad(hour)}:${pad(minute)}:00`)}
-          className="w-full rounded-lg bg-accent py-2 text-[13px] text-on-accent active:opacity-80"
+          className="w-full rounded-lg bg-accent py-2 text-[13px] text-on-accent active:opacity-80 pointer-coarse:py-3 pointer-coarse:text-[14px]"
         >
           Remind me {date === t ? 'today' : fromKey(date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}{' '}
           at {pad(hour)}:{pad(minute)}
@@ -282,7 +284,7 @@ export function Select<T extends string>({
           const r = e.currentTarget.getBoundingClientRect();
           setAt({ x: r.left, y: r.bottom + 4 });
         }}
-        className="flex h-9 shrink-0 items-center gap-1.5 rounded-2xl bg-field px-3 text-[13px] text-ink2 hover:text-ink"
+        className="flex h-9 shrink-0 items-center gap-1.5 rounded-2xl bg-field px-3 text-[13px] pointer-coarse:h-10 text-ink2 hover:text-ink"
       >
         {current?.label}
         <span className="text-[10px] text-ink4">⌄</span>

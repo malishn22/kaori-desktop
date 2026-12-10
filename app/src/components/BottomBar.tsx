@@ -19,7 +19,7 @@ export function BottomBar({ page, onChange }: { page: Page; onChange: (p: Page) 
   return (
     <div
       className="border-t border-line bg-bar"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      style={{ paddingBottom: 'var(--safe-bottom)' }}
     >
       {open && config ? (
         <Composer config={config} close={() => setOpen(false)} />

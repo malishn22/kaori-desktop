@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Entry, Kind, Place } from '../api';
 import { useCollections } from '../collections';
 import { addDays, addMonths, monthLabel, shortLabel, today } from '../dates';
-import { Menu, MenuDivider, MenuItem, type Anchor } from './Menu';
+import { Menu, MenuDivider, MenuItem, Reveal, type Anchor } from './Menu';
 import { DatePicker, MonthPicker, ReminderPicker } from './Pickers';
 
 export type Actions = {
@@ -19,7 +19,7 @@ export type Actions = {
   remove: () => void;
 };
 
-const KIND_LABEL: Record<Kind, string> = { task: 'task', event: 'event', note: 'note' };
+const KIND_LABEL: Record<Kind, string> = { task: 'a task', event: 'an event', note: 'a note' };
 
 /** Where a task can be carried from where it is: always somewhere later. A collection's
  * bullets were never dated, so from a collection any day works. */
@@ -99,17 +99,21 @@ export function BulletMenu({
           </MenuItem>
           <MenuItem onClick={() => setPicking(picking === 'day' ? null : 'day')}>Schedule on a day…</MenuItem>
           {picking === 'day' && (
-            <DatePicker
-              min={firstDay}
-              onPick={(d) => run(() => actions.migrate({ scope: 'day', date: d }))()}
-            />
+            <Reveal>
+              <DatePicker
+                min={firstDay}
+                onPick={(d) => run(() => actions.migrate({ scope: 'day', date: d }))()}
+              />
+            </Reveal>
           )}
           <MenuItem onClick={() => setPicking(picking === 'month' ? null : 'month')}>Schedule in a month…</MenuItem>
           {picking === 'month' && (
-            <MonthPicker
-              min={nextMonth}
-              onPick={(m) => run(() => actions.migrate({ scope: 'month', date: m }))()}
-            />
+            <Reveal>
+              <MonthPicker
+                min={nextMonth}
+                onPick={(m) => run(() => actions.migrate({ scope: 'month', date: m }))()}
+              />
+            </Reveal>
           )}
           {lists.length > 0 && (
             <MenuItem onClick={() => setPicking(picking === 'collection' ? null : 'collection')}>
@@ -117,13 +121,13 @@ export function BulletMenu({
             </MenuItem>
           )}
           {picking === 'collection' && (
-            <div className="pb-1">
+            <Reveal className="pb-1">
               {lists.map((c) => (
                 <MenuItem key={c.id} onClick={run(() => actions.migrate({ scope: 'collection', id: c.id }))}>
                   <span className="pl-3 text-ink2">{c.name}</span>
                 </MenuItem>
               ))}
-            </div>
+            </Reveal>
           )}
         </>
       )}
@@ -138,10 +142,12 @@ export function BulletMenu({
           <>
             <MenuItem onClick={() => setPicking(picking === 'remind' ? null : 'remind')}>Remind me…</MenuItem>
             {picking === 'remind' && (
-              <ReminderPicker
-                initial={defaultReminder(entry)}
-                onSet={(v) => run(() => actions.remind(v))()}
-              />
+              <Reveal>
+                <ReminderPicker
+                  initial={defaultReminder(entry)}
+                  onSet={(v) => run(() => actions.remind(v))()}
+                />
+              </Reveal>
             )}
           </>
         ))}
@@ -156,29 +162,29 @@ export function BulletMenu({
           .filter((k) => k !== entry.kind)
           .map((k) => (
             <MenuItem key={k} onClick={run(() => actions.setKind(k))}>
-              Make it a {KIND_LABEL[k]}
+              Make it {KIND_LABEL[k]}
             </MenuItem>
           ))}
 
       <MenuDivider />
-      <MenuItem onClick={run(onEdit)} hint="Enter">
+      <MenuItem onClick={run(onEdit)} keys="Enter">
         Edit
       </MenuItem>
-      <MenuItem onClick={run(actions.indent)} hint="Tab">
+      <MenuItem onClick={run(actions.indent)} keys="Tab">
         Nest
       </MenuItem>
-      <MenuItem onClick={run(actions.outdent)} hint="⇧Tab">
+      <MenuItem onClick={run(actions.outdent)} keys="⇧Tab">
         Un-nest
       </MenuItem>
-      <MenuItem onClick={run(() => actions.move(true))} hint="Alt ↑">
+      <MenuItem onClick={run(() => actions.move(true))} keys="Alt ↑">
         Move up
       </MenuItem>
-      <MenuItem onClick={run(() => actions.move(false))} hint="Alt ↓">
+      <MenuItem onClick={run(() => actions.move(false))} keys="Alt ↓">
         Move down
       </MenuItem>
 
       <MenuDivider />
-      <MenuItem danger onClick={run(actions.remove)} hint="Del">
+      <MenuItem danger onClick={run(actions.remove)} keys="Del">
         Delete
       </MenuItem>
     </Menu>

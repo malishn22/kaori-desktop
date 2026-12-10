@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Entry } from '../api';
 import type { Anchor } from './Menu';
 import { Bullet } from './Bullet';
+import { useLongPress } from '../longPress';
 
 type Props = {
   entry: Entry;
@@ -19,8 +20,7 @@ type Props = {
 };
 
 // One bullet. The glyph ticks a task; the text edits in place; everything else is in the menu
-// a long-press or right-click opens. (Android's WebView reports a long-press as a context menu
-// event too, so one handler serves both.)
+// a long-press or right-click opens (src/longPress.ts).
 export function EntryRow({
   entry,
   selected,
@@ -35,6 +35,10 @@ export function EntryRow({
 }: Props) {
   const [draft, setDraft] = useState(entry.text);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const press = useLongPress((at) => {
+    onSelect();
+    onMenu(at);
+  });
 
   useEffect(() => {
     if (editing) {
@@ -60,12 +64,7 @@ export function EntryRow({
         tabIndex={0}
         onFocus={onSelect}
         onClick={(e) => e.stopPropagation()}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          onSelect();
-          onMenu({ x: e.clientX, y: e.clientY });
-        }}
+        {...(editing ? {} : press())}
         className={`no-callout flex items-start gap-2 rounded-md py-1.5 pr-2 outline-none ${
           selected && !editing ? 'bg-field/60' : ''
         }`}

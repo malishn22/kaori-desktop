@@ -27,7 +27,7 @@ export function PageHeader({
   return (
     <header
       className="border-b border-line px-3 pb-2.5"
-      style={{ paddingTop: 'max(env(safe-area-inset-top), 14px)' }}
+      style={{ paddingTop: 'max(14px, calc(var(--safe-top) + 6px))' }}
     >
       <div className="column flex items-center gap-2">
         {onPrev ? (

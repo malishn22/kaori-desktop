@@ -4,6 +4,7 @@ import { CollectionsProvider } from './collections';
 import { ComposerProvider, useComposerState } from './composer';
 import { SettingsProvider } from './settings';
 import { syncPhoneReminders } from './phoneReminders';
+import { installBackButton, useBack } from './back';
 import { BottomBar, type Page } from './components/BottomBar';
 import { DailyPage } from './pages/DailyPage';
 import { MonthlyPage } from './pages/MonthlyPage';
@@ -36,6 +37,15 @@ function Frame() {
 
   // Phones: make sure the OS has every pending reminder after an app start.
   useEffect(() => syncPhoneReminders(), []);
+  useEffect(() => installBackButton(), []);
+
+  // Android back, when nothing on top (a menu) takes it: close the composer, leave settings or
+  // a collection, then go back to the daily log; from there the app closes.
+  useBack(page !== 'daily', () => setPage('daily'));
+  useBack(page === 'index' && (settingsOpen || collection !== null), () =>
+    settingsOpen ? setSettingsOpen(false) : setCollection(null),
+  );
+  useBack(composer.open, () => composer.setOpen(false));
 
   return (
     <div className="flex h-full flex-col">

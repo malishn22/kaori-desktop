@@ -19,10 +19,26 @@
   --font-sans: 'DM Sans Variable', system-ui, sans-serif;
 }
 
+/* Safe areas: the larger of what the WebView reports and what the Android shell hands over
+   (src/insets.ts). Use these, not env() directly. */
+:root {
+  --safe-top: max(env(safe-area-inset-top), var(--inset-top, 0px));
+  --safe-right: max(env(safe-area-inset-right), var(--inset-right, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom), var(--inset-bottom, 0px));
+  --safe-left: max(env(safe-area-inset-left), var(--inset-left, 0px));
+}
+
 html,
 body,
 #root {
   height: 100%;
+}
+
+/* Landscape on a phone with a notch: keep the page clear of it. */
+#root {
+  box-sizing: border-box;
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
 }
 
 body {
