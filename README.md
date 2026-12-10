@@ -91,18 +91,73 @@ cargo fmt --all
 
 ### Android
 
-One-time: install the Android NDK (Android Studio → SDK Manager → SDK Tools), set
-`NDK_HOME`, and add the Rust targets:
+One-time setup (Windows, PowerShell): the Android SDK with `ANDROID_HOME` set, the NDK
+(Android Studio → SDK Manager → SDK Tools → NDK (Side by side)), a JDK 17+ in `JAVA_HOME`
+(Android Studio's bundled `jbr` works), and the Rust targets:
 
-```bash
+```powershell
+[Environment]::SetEnvironmentVariable('NDK_HOME', "$env:ANDROID_HOME\ndk\<version>", 'User')
 rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
-cd app && npm run tauri android init
-npm run tauri android dev      # on a connected phone
-npm run tauri android build    # APK / AAB
 ```
+
+The Android Studio project is committed in `app/src-tauri/gen/android` (no need to run
+`tauri android init`). Hand-edited parts, which a re-init would overwrite:
+
+- `MainActivity.kt` — draws edge to edge with light bar icons, keeps the WebView above the
+  keyboard (edge-to-edge windows aren't resized for it), and hands the system-bar insets to
+  the page (`app/src/insets.ts` → the `--safe-*` CSS variables).
+- `AndroidManifest.xml` — `USE_EXACT_ALARM` (Android 13+) / `SCHEDULE_EXACT_ALARM`
+  (Android 12) so reminders fire on the minute; both are granted at install.
+- `app/build.gradle.kts` — release signing: the debug key, or an own keystore from
+  `keystore.properties`.
+
+`.cargo/config.toml` links the 64-bit Android library with 16 KB page alignment, which
+Android 15+ devices with 16 KB pages require.
+- `res/values*/themes.xml` — a dark window, so there is no white flash at start.
+
+Run on a phone (USB debugging on, `adb devices` lists it):
+
+```powershell
+cd app
+npx tauri android dev          # hot reload on the phone
+```
+
+Use `npx tauri …` rather than `npm run tauri -- …` in PowerShell: its npm shim drops the
+`--` and npm then eats flags like `--apk`.
+
+**Release APK** (to sideload; Kaori isn't published):
+
+```powershell
+npx tauri android build --apk --target aarch64
+```
+
+It lands in
+`app/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk`.
+Install it with `adb install -r <apk>`, or copy it to the phone and open it (allow installs
+from that app when Android asks).
+
+Android only installs signed APKs, and an update must be signed with the same key as the
+installed app. Release builds are signed with this machine's Android debug key
+(`~/.android/debug.keystore`, created by the SDK, no password to manage) — the same key
+`tauri android dev` uses, so a release APK installs over a dev build and keeps its data. If
+that key is lost (new PC, SDK reinstalled), the next APK can't update the installed app:
+uninstall and import again. To publish, sign with an own keystore instead: create one with
+`keytool`, and name it in `app/src-tauri/gen/android/keystore.properties` (gitignored;
+`storeFile=…`, `keyAlias=…`, password in it or in `KAORI_KEYSTORE_PASSWORD`).
+
+`tauri android dev` from PowerShell: if the phone can't reach the dev server over Wi‑Fi (a
+firewall, a VPN on the phone), run it over the USB cable instead —
+`adb reverse tcp:1420 tcp:1420`, `adb reverse tcp:1421 tcp:1421`, then
+`npx tauri android dev --host 127.0.0.1`. With an offline emulator also listed, name the
+phone by its device name (Settings → About phone), not its serial.
 
 The app id is `com.kaori.journal`, so it installs next to the previous Kaori app
 (`com.kaori.app`) rather than replacing it.
+
+On the phone: long-press a bullet (or a collection, or a habit) for its menu; the back button
+closes the open menu or composer, then leaves a collection or settings, then goes to Daily,
+then closes the app. Reminders ask for the notification permission the first time one is set
+(Android 13+); if it was refused, Settings says so.
 
 ## Data
 

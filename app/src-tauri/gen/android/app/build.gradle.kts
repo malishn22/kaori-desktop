@@ -14,10 +14,10 @@ val tauriProperties = Properties().apply {
     }
 }
 
-// Release signing. The keystore and its password stay on this machine: `keystore.properties`
+// Release signing with an own keystore, optional (only needed to publish): `keystore.properties`
 // (next to this project's settings.gradle, gitignored) names the keystore file and alias; the
 // password comes from it or from the KAORI_KEYSTORE_PASSWORD environment variable. Without the
-// file a release build is left unsigned.
+// file, release builds are signed with the debug key (see buildTypes).
 val keystoreProperties = Properties().apply {
     val propFile = rootProject.file("keystore.properties")
     if (propFile.exists()) {
@@ -65,7 +65,10 @@ android {
             }
         }
         getByName("release") {
-            signingConfigs.findByName("release")?.let { signingConfig = it }
+            // Kaori is sideloaded, not published: without keystore.properties, sign with this
+            // machine's Android debug key (~/.android/debug.keystore, no password to manage).
+            // Dev builds use the same key, so a release APK installs over them, data kept.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             optimization {
                enable = true
             }
