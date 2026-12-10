@@ -29,7 +29,8 @@ is closed.
 **Settings** (gear on the index): your name, reminders on/off, and the
 import from the old Kaori app — paste or pick its "export data" JSON, preview, then import.
 Folders become collections, notes become bullets (checkbox lines → tasks, a heading with a
-list → the list nested under it, other text → one note per paragraph, struck lines → struck),
+list → the list nested under it, other text → one note per paragraph, struck lines → struck;
+each note stays one bullet, with everything after its first bullet nested under it),
 tasks become task bullets, routines become habits on a "routines" tracker. Anything that was
 in a folder lands on that folder's collection; an open task with a due date on its due day;
 everything else in an **Imported** collection, under a heading per month (newest first), in

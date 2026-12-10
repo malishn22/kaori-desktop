@@ -14,6 +14,9 @@
 //!   they are top level.
 //! - Plain lines that aren't under a heading join into one paragraph bullet — prose, a list of
 //!   addresses, a terminal snippet stay together, one bullet per paragraph.
+//! - A note stays one thing ([`outline_note`]): its first bullet holds everything after it,
+//!   so later paragraphs, headings and lists nest one level under it rather than standing
+//!   beside it as unrelated bullets. (A task's extra title lines already nest under the task.)
 
 use crate::model::{Kind, State};
 
@@ -155,6 +158,18 @@ pub(crate) fn outline(text: &str) -> Vec<Node> {
     }
     outline_block(&block, &mut out);
     out
+}
+
+/// Outline a note: as [`outline`], with everything after the first bullet's own subtree
+/// nested under that first bullet, so the note comes out as a single top-level bullet.
+pub(crate) fn outline_note(text: &str) -> Vec<Node> {
+    let mut nodes = outline(text);
+    if let Some(second) = nodes.iter().skip(1).position(|n| n.depth == 0) {
+        for n in &mut nodes[second + 1..] {
+            n.depth += 1;
+        }
+    }
+    nodes
 }
 
 fn outline_block(lines: &[Line], out: &mut Vec<Node>) {
@@ -416,6 +431,61 @@ mod tests {
                 row(3, "note", "open", "way too deep"),
                 row(1, "note", "open", "leave"),
             ]
+        );
+    }
+
+    fn note_shape(text: &str) -> Vec<(u32, &'static str, &'static str, String)> {
+        outline_note(text)
+            .into_iter()
+            .map(|n| (n.depth, n.kind.as_str(), n.state.as_str(), n.text))
+            .collect()
+    }
+
+    #[test]
+    fn a_note_is_one_bullet_holding_its_later_paragraphs() {
+        assert_eq!(
+            note_shape("a thought at night\nthat runs on\n\nsee https://example.org\n\nLAST"),
+            vec![
+                row(0, "note", "open", "a thought at night\nthat runs on"),
+                row(1, "note", "open", "see https://example.org"),
+                row(1, "note", "open", "LAST"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_notes_later_headings_and_lists_keep_their_shape_one_level_down() {
+        assert_eq!(
+            note_shape(
+                "Garden ideas:\n- tomatoes\n\nTo buy:\n- soil\n  - the good kind\n[ ] seeds"
+            ),
+            vec![
+                row(0, "note", "open", "Garden ideas:"),
+                row(1, "note", "open", "tomatoes"),
+                row(1, "note", "open", "To buy:"),
+                row(2, "note", "open", "soil"),
+                row(3, "note", "open", "the good kind"),
+                row(2, "task", "open", "seeds"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_checklist_note_hangs_from_its_first_item() {
+        assert_eq!(
+            note_shape("[x] Breakfast\n[ ] Call the bank"),
+            vec![
+                row(0, "task", "done", "Breakfast"),
+                row(1, "task", "open", "Call the bank"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_single_bullet_note_is_unchanged() {
+        assert_eq!(
+            note_shape("Things to try:\n- climbing"),
+            shape("Things to try:\n- climbing")
         );
     }
 

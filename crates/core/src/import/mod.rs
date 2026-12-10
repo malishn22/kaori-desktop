@@ -27,7 +27,7 @@ use crate::model::{Kind, NewEntry, Place, State};
 
 mod outline;
 
-use outline::{Node, classify, outline};
+use outline::{Node, classify, outline, outline_note};
 
 type Links = serde_json::Map<String, serde_json::Value>;
 
@@ -249,7 +249,7 @@ impl Journal {
                 report.skipped += 1;
                 continue;
             }
-            let nodes = outline(&n.text);
+            let nodes = outline_note(&n.text);
             if nodes.is_empty() {
                 continue;
             }
@@ -692,7 +692,7 @@ mod tests {
                 (0, "Garden ideas:"),
                 (1, "tomatoes"),
                 (1, "roses"),
-                (0, "buy soil")
+                (1, "buy soil")
             ]
         );
         assert!(
@@ -708,7 +708,7 @@ mod tests {
         let imported = imported(&j);
         let notes: Vec<_> = imported
             .iter()
-            .filter(|e| e.kind == Kind::Note && e.depth == 1)
+            .filter(|e| e.source.as_deref() == Some("kaori-app:note:n2"))
             .collect();
         assert_eq!(notes[0].text, "a thought at night\nthat runs on");
         assert_eq!(notes[1].text, "see https://example.org");
@@ -782,7 +782,7 @@ mod tests {
                     "a thought at night
 that runs on"
                 ),
-                (1, "see https://example.org"),
+                (2, "see https://example.org"),
                 (1, "late night task"),
             ]
         );
