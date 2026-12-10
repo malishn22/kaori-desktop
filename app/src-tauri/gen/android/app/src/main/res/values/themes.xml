@@ -1,0 +1,7 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Kaori is always dark: match the page background (app/src/index.css) so there is no
+         white flash before the WebView draws. -->
+    <style name="Theme.kaori" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/kaori_bg</item>
+    </style>
+</resources>

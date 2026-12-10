@@ -5,9 +5,14 @@
 node_modules
 app/dist
 
-# Tauri generated (schemas regenerate on build; Android project from `tauri android init`
-# is committed later once it exists, if needed)
+# Tauri generated: schemas regenerate on every build. The Android project in gen/android IS
+# committed (MainActivity, manifest, signing setup are edited by hand); its own .gitignore
+# files keep out build outputs, local.properties and keystore.properties.
 app/src-tauri/gen/schemas
+
+# Release signing keys. Never commit them.
+*.jks
+*.keystore
 
 # Local databases
 *.db
