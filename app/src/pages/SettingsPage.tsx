@@ -6,7 +6,10 @@ import { askForReminders, phoneNotificationsAllowed, syncPhoneReminders } from '
 import { ErrorLine, PageHeader, SectionTitle } from '../components/Chrome';
 import { fieldClass } from '../components/Menu';
 
-const smallButton = 'rounded-lg px-3 py-1.5 text-[13px] text-ink2 hover:bg-field disabled:text-ink4';
+// Past this many characters the import box shows a summary instead of the text.
+const BIG = 2000;
+
+const smallButton ='rounded-lg px-3 py-1.5 text-[13px] text-ink2 hover:bg-field disabled:text-ink4';
 
 export function SettingsPage({ back }: { back: () => void }) {
   const { settings, update } = useSettings();
@@ -109,11 +112,17 @@ function ImportSection() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [includeArchived, setIncludeArchived] = useState(false);
+  // Bumped to empty the (uncontrolled) box after an import.
+  const [boxKey, setBoxKey] = useState(0);
   const { refresh } = useCollections();
 
   const reset = () => {
     setPreview(null);
     setDone(null);
+  };
+  const take = (text: string) => {
+    setRaw(text);
+    reset();
   };
 
   async function go(dryRun: boolean) {
@@ -127,6 +136,7 @@ function ImportSection() {
         setDone(report);
         setPreview(null);
         setRaw('');
+        setBoxKey((k) => k + 1);
         await refresh();
         syncPhoneReminders();
       }
@@ -143,16 +153,35 @@ function ImportSection() {
         In the old app, open your profile and tap Export data, then paste the text here or pick
         the saved file.
       </p>
-      <textarea
-        value={raw}
-        onChange={(e) => {
-          setRaw(e.target.value);
-          reset();
-        }}
-        placeholder='{"exportedAt": …'
-        rows={3}
-        className="mb-1 w-full resize-y rounded-lg bg-field px-3 py-2 font-mono text-[12px] text-ink2 outline-none placeholder:text-ink4"
-      />
+      {/* An export is megabytes of JSON: kept in state only, never as the text of a box —
+          laying that out made pasting crawl on the phone. The box is uncontrolled and goes
+          away once something big is in; a pasted export is caught before it is inserted. */}
+      {raw.length > BIG ? (
+        <div className="mb-1 flex items-center gap-2 rounded-lg bg-field px-3 py-2 text-[12px] text-ink2">
+          <span className="min-w-0 flex-1 truncate">
+            Export ready · {Math.max(1, Math.round(raw.length / 1024))} KB
+          </span>
+          <button type="button" onClick={() => take('')} className="text-ink4 hover:text-ink2">
+            Clear
+          </button>
+        </div>
+      ) : (
+        <textarea
+          key={boxKey}
+          defaultValue={raw}
+          onPaste={(e) => {
+            const text = e.clipboardData.getData('text');
+            if (text.length > BIG) {
+              e.preventDefault();
+              take(text);
+            }
+          }}
+          onChange={(e) => take(e.target.value)}
+          placeholder='{"exportedAt": …'
+          rows={3}
+          className="mb-1 w-full resize-y rounded-lg bg-field px-3 py-2 font-mono text-[12px] text-ink2 outline-none placeholder:text-ink4"
+        />
+      )}
       <div className="flex flex-wrap items-center gap-1">
         <label className={`${smallButton} cursor-pointer`}>
           Pick file
@@ -162,11 +191,8 @@ function ImportSection() {
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];
-              if (!file) return;
-              void file.text().then((text) => {
-                setRaw(text);
-                reset();
-              });
+              e.target.value = ''; // picking the same file again still fires
+              if (file) void file.text().then(take);
             }}
           />
         </label>
