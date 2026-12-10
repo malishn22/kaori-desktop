@@ -230,6 +230,19 @@ impl Journal {
         )
     }
 
+    /// Everything logged on the days of the month containing `date` (every kind, nested as
+    /// on each day), day by day in reading order — the monthly page's overview of its days.
+    pub fn month_days(&self, date: NaiveDate) -> Result<Vec<Entry>> {
+        let start = month_start(date);
+        let end = start + Months::new(1);
+        let rows = self.select(
+            "scope = 'day' AND log_date >= ?1 AND log_date < ?2
+             ORDER BY log_date, position, created_at",
+            params![start.to_string(), end.to_string()],
+        )?;
+        Ok(flatten_tree(rows))
+    }
+
     /// The future log: everything placed in months from `from`'s month onwards — month-level
     /// bullets and bullets already pinned to a specific future day — grouped by month (a
     /// month's own list first, then its dated bullets by day), each group in reading order.
@@ -863,6 +876,36 @@ pub(crate) mod tests {
         let month = j.month_tasks(d("2026-12-31")).unwrap();
         assert_eq!(texts(&month), vec![(0, "this month")]);
         assert_eq!(month[0].log_date, d("2026-12-01"), "months store their 1st");
+    }
+
+    #[test]
+    fn month_days_lists_everything_logged_on_the_months_days() {
+        let mut j = journal();
+        log_day(&mut j, "2026-11-30", "last month");
+        log_day(&mut j, "2026-12-24", "o family dinner\n- bring wine");
+        log_day(&mut j, "2026-12-03", "call the bank\n  - ask about fees");
+        let gone = log_day(&mut j, "2026-12-03", "deleted later");
+        j.delete(&gone[0].id).unwrap();
+        log_month(&mut j, "2026-12-01", "a month task");
+        let c = j.create_collection("ideas", CollectionKind::List).unwrap();
+        j.log(Place::collection(&c.id), "in a collection", None)
+            .unwrap();
+        log_day(&mut j, "2027-01-01", "next month");
+
+        let got = j.month_days(d("2026-12-15")).unwrap();
+        let rows: Vec<_> = got
+            .iter()
+            .map(|e| (e.log_date.to_string(), e.depth, e.text.as_str()))
+            .collect();
+        assert_eq!(
+            rows,
+            vec![
+                ("2026-12-03".to_string(), 0, "call the bank"),
+                ("2026-12-03".to_string(), 1, "ask about fees"),
+                ("2026-12-24".to_string(), 0, "family dinner"),
+                ("2026-12-24".to_string(), 0, "bring wine"),
+            ]
+        );
     }
 
     #[test]

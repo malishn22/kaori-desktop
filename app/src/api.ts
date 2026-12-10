@@ -89,6 +89,7 @@ export const api = {
     invoke<boolean>('toggle_habit', { entryId, date }),
   monthTasks: (date: string) => invoke<Entry[]>('month_tasks', { date }),
   calendar: (date: string) => invoke<Entry[]>('calendar', { date }),
+  monthDays: (date: string) => invoke<Entry[]>('month_days', { date }),
   future: (from: string) => invoke<Entry[]>('future', { from }),
   openTasksBefore: (date: string) => invoke<Entry[]>('open_tasks_before', { date }),
   openMonthTasksBefore: (date: string) => invoke<Entry[]>('open_month_tasks_before', { date }),

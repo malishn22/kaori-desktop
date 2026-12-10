@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { api, type Entry } from '../api';
-import { addMonths, calendarDay, daysOfMonth, monthLabel, monthStart, today } from '../dates';
+import { addMonths, calendarDay, daysOfMonth, fromKey, monthLabel, monthStart, today } from '../dates';
 import { useLogPage } from '../journal';
 import { useComposer } from '../composer';
 import { EntryList } from '../components/EntryList';
@@ -21,21 +21,24 @@ export function MonthlyPage({
   const [tasks, setTasks] = useState<Entry[]>([]);
   const [events, setEvents] = useState<Entry[]>([]);
   const [carried, setCarried] = useState<Entry[]>([]);
+  const [logged, setLogged] = useState<Entry[]>([]);
   const t = today();
   const isCurrent = month === monthStart(t);
 
   const reload = useCallback(async () => {
-    const [list, cal, old] = await Promise.all([
+    const [list, cal, old, days] = await Promise.all([
       api.monthTasks(month),
       api.calendar(month),
       month === monthStart(today()) ? api.openMonthTasksBefore(month) : Promise.resolve([]),
+      api.monthDays(month),
     ]);
     setTasks(list);
     setEvents(cal);
     setCarried(old);
+    setLogged(days);
   }, [month]);
 
-  const visible = useMemo(() => [...carried, ...tasks], [carried, tasks]);
+  const visible = useMemo(() => [...carried, ...tasks, ...logged], [carried, tasks, logged]);
   const { run, error, setError, sel, actionsFor } = useLogPage(reload, visible);
   const list = { sel, run, actionsFor };
 
@@ -54,6 +57,18 @@ export function MonthlyPage({
     for (const e of events) map.set(e.logDate, [...(map.get(e.logDate) ?? []), e]);
     return map;
   }, [events]);
+
+  // Everything logged on the month's days, by day, in reading order (the core sorts it).
+  const loggedByDay = useMemo(() => {
+    const groups: [string, Entry[]][] = [];
+    for (const e of logged) {
+      const last = groups[groups.length - 1];
+      if (last?.[0] === e.logDate) last[1].push(e);
+      else groups.push([e.logDate, [e]]);
+    }
+    return groups;
+  }, [logged]);
+  const countByDay = useMemo(() => new Map(loggedByDay.map(([day, es]) => [day, es.length])), [loggedByDay]);
 
   return (
     <div className="flex h-full flex-col" onClick={sel.clear}>
@@ -88,9 +103,14 @@ export function MonthlyPage({
                           {num}
                         </span>
                         <span className="w-3 shrink-0 text-ink4">{weekday}</span>
-                        <span className="min-w-0 truncate text-ink2">
+                        <span className="min-w-0 flex-1 truncate text-ink2">
                           {dayEvents.map((e) => e.text).join(' · ')}
                         </span>
+                        {countByDay.has(day) && (
+                          <span className="shrink-0 text-[11px] tabular-nums text-ink4" aria-label="bullets logged">
+                            {countByDay.get(day)}
+                          </span>
+                        )}
                       </button>
                     </li>
                   );
@@ -112,6 +132,31 @@ export function MonthlyPage({
               )}
             </section>
           </div>
+
+          {/* Every day's bullets in one place, so nothing logged this month needs a day opened
+              to be found. Tap a day to open it. */}
+          {loggedByDay.length > 0 && (
+            <section>
+              <SectionTitle>Logged this month</SectionTitle>
+              {loggedByDay.map(([day, entries]) => (
+                <div key={day} className="mb-2">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openDay(day);
+                    }}
+                    className={`rounded-md px-1 py-0.5 text-[12px] hover:bg-field/60 pointer-coarse:py-1.5 ${
+                      day === t ? 'text-accent' : 'text-ink3'
+                    }`}
+                  >
+                    {fromKey(day).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })} ›
+                  </button>
+                  <EntryList entries={entries} {...list} />
+                </div>
+              ))}
+            </section>
+          )}
         </div>
       </main>
       <ErrorLine error={error} onClose={() => setError(null)} />

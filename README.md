@@ -8,8 +8,9 @@ rules, its storage — and a Tauri 2 app puts one UI on top of it for every plat
 Three logs and an index, switched from the tab bar:
 
 - **Daily** — one day's bullets. Today also lists open tasks left on earlier days.
-- **Monthly** — a calendar of the month's days with the events logged on each (tap a day to
-  open it), and the month's task list. On the current month, open tasks left on earlier
+- **Monthly** — a calendar of the month's days with the events logged on each and a count of
+  everything else (tap a day to open it), the month's task list, and below them everything
+  logged on the month's days, day by day. On the current month, open tasks left on earlier
   months' lists wait at the top for the monthly migration.
 - **Future** — the months ahead, with what's planned for each: month-level bullets and
   bullets already pinned to a day.
