@@ -32,9 +32,8 @@ Folders become collections, notes become bullets (checkbox lines → tasks, a he
 list → the list nested under it, other text → one note per paragraph, struck lines → struck;
 each note stays one bullet, with everything after its first bullet nested under it),
 tasks become task bullets, routines become habits on a "routines" tracker. Anything that was
-in a folder lands on that folder's collection; an open task with a due date on its due day;
-everything else in an **Imported** collection, under a heading per month (newest first), in
-the order it was written. Archived items are
+in a folder lands on that folder's collection; everything else on the day it was written (an
+open task with a due date on its due day), where Monthly lists it. Archived items are
 left out unless you tick "include archived"; importing again later adds them without
 duplicating anything.
 
