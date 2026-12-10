@@ -45,7 +45,9 @@ function Frame() {
   useBack(page === 'index' && (settingsOpen || collection !== null), () =>
     settingsOpen ? setSettingsOpen(false) : setCollection(null),
   );
-  useBack(composer.open, () => composer.setOpen(false));
+  // Re-registered on every page change: the composer can stay open onto a page that just
+  // opened (a new collection), and must still be what back closes first.
+  useBack(composer.open, () => composer.setOpen(false), `${page}|${collection}|${settingsOpen}`);
 
   return (
     <div className="flex h-full flex-col">

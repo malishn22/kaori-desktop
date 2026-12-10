@@ -8,8 +8,12 @@ import { exit, onBackButtonPress } from '@tauri-apps/api/app';
 type Handler = { current: () => void };
 const stack: Handler[] = [];
 
-/** While `active`, the back button calls `onBack` (the latest registered wins). */
-export function useBack(active: boolean, onBack: () => void) {
+/**
+ * While `active`, the back button calls `onBack` (the latest registered wins). A change of
+ * `key` registers it again, on top: for something that stays open while the page under it
+ * changes (the composer).
+ */
+export function useBack(active: boolean, onBack: () => void, key?: string) {
   const latest = useRef(onBack);
   useEffect(() => {
     latest.current = onBack;
@@ -22,7 +26,7 @@ export function useBack(active: boolean, onBack: () => void) {
       const i = stack.indexOf(entry);
       if (i >= 0) stack.splice(i, 1);
     };
-  }, [active]);
+  }, [active, key]);
 }
 
 /** Take over the back button (Android only). Returns the cleanup, for a useEffect. */
