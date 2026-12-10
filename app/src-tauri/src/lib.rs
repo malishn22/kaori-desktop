@@ -80,11 +80,7 @@ fn move_collection(db: tauri::State<Db>, id: String, up: bool) -> CmdResult<()> 
 }
 
 #[tauri::command]
-fn set_thread(
-    db: tauri::State<Db>,
-    id: String,
-    collection_id: Option<String>,
-) -> CmdResult<Entry> {
+fn set_thread(db: tauri::State<Db>, id: String, collection_id: Option<String>) -> CmdResult<Entry> {
     with(&db, |j| j.set_thread(&id, collection_id.as_deref()))
 }
 
