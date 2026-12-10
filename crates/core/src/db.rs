@@ -194,6 +194,9 @@ pub(crate) const ENTRY_COLUMNS: &str = "id, kind, text, state, priority, inspira
      log_date, parent_id, position, links, collection_id, origin_id, source, created_at, \
      updated_at, remind_at, explore, signs";
 
+/// The most results [`Journal::search`] returns.
+pub const SEARCH_LIMIT: usize = 200;
+
 pub struct Journal {
     pub(crate) conn: Connection,
 }
@@ -298,6 +301,28 @@ impl Journal {
             params![start.to_string(), end.to_string()],
         )?;
         Ok(flatten_tree(rows))
+    }
+
+    /// Find bullets by their words, anywhere in the journal: every word of `query` must
+    /// appear in the text, ignoring case (in any script, which SQL `LIKE` can't). Newest
+    /// first, at most `SEARCH_LIMIT`. The paper Index's job of "where did I write about X".
+    pub fn search(&self, query: &str) -> Result<Vec<Entry>> {
+        // Lowercase, and let Turkish İ/ı match a plain i (İ lowercases to "i" + a combining
+        // dot, which would otherwise hide "İstanbul" from "istanbul").
+        let fold = |s: &str| s.to_lowercase().replace('\u{307}', "").replace('ı', "i");
+        let words: Vec<String> = query.split_whitespace().map(fold).collect();
+        if words.is_empty() {
+            return Ok(Vec::new());
+        }
+        let all = self.select("1 = 1 ORDER BY created_at DESC, id DESC", params![])?;
+        Ok(all
+            .into_iter()
+            .filter(|e| {
+                let text = fold(&e.text);
+                words.iter().all(|w| text.contains(w.as_str()))
+            })
+            .take(SEARCH_LIMIT)
+            .collect())
     }
 
     /// The future log: everything placed in months from `from`'s month onwards — month-level
@@ -1006,6 +1031,46 @@ pub(crate) mod tests {
                 ("2026-12-24".to_string(), 0, "bring wine"),
             ]
         );
+    }
+
+    #[test]
+    fn search_finds_words_anywhere_ignoring_case() {
+        let mut j = journal();
+        log_day(
+            &mut j,
+            "2026-12-01",
+            "Call İstanbul office about Şubat taxes",
+        );
+        log_month(&mut j, "2026-12-01", "taxes: gather receipts");
+        let c = j.create_collection("Money", CollectionKind::List).unwrap();
+        j.log(Place::collection(&c.id), "- tax advisor Ayşe", None)
+            .unwrap();
+        let gone = log_day(&mut j, "2026-12-02", "old taxes note");
+        j.delete(&gone[0].id).unwrap();
+
+        let texts =
+            |q: &str| -> Vec<String> { j.search(q).unwrap().into_iter().map(|e| e.text).collect() };
+        let tax = texts("TAX");
+        assert_eq!(
+            tax.len(),
+            3,
+            "all three places, not the deleted one: {tax:?}"
+        );
+        assert_eq!(tax[0], "tax advisor Ayşe", "newest first");
+        assert_eq!(
+            texts("şubat istanbul"),
+            vec!["Call İstanbul office about Şubat taxes"],
+            "İ matches a plain i"
+        );
+        assert_eq!(texts("ISTANBUL").len(), 1, "and so does I");
+        assert_eq!(texts("ayse").len(), 0, "ş is still its own letter");
+        assert_eq!(
+            texts("şubat office"),
+            vec!["Call İstanbul office about Şubat taxes"]
+        );
+        assert_eq!(texts("AYŞE"), vec!["tax advisor Ayşe"]);
+        assert!(texts("   ").is_empty());
+        assert!(texts("taxes %").is_empty(), "% is an ordinary character");
     }
 
     #[test]

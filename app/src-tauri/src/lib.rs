@@ -110,6 +110,11 @@ fn month_days(db: tauri::State<Db>, date: NaiveDate) -> CmdResult<Vec<Entry>> {
 }
 
 #[tauri::command]
+fn search(db: tauri::State<Db>, query: String) -> CmdResult<Vec<Entry>> {
+    with(&db, |j| j.search(&query))
+}
+
+#[tauri::command]
 fn future(db: tauri::State<Db>, from: NaiveDate) -> CmdResult<Vec<Entry>> {
     with(&db, |j| j.future(from))
 }
@@ -292,6 +297,7 @@ pub fn run() {
             month_tasks,
             calendar,
             month_days,
+            search,
             future,
             open_month_tasks_before,
             log,

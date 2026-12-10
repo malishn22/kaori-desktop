@@ -1,18 +1,22 @@
 import { useEffect, useMemo, useState } from 'react';
-import { api, type CollectionKind, type CollectionSummary } from '../api';
+import { api, type CollectionKind, type CollectionSummary, type Place } from '../api';
 import { useCollections } from '../collections';
 import { useComposer } from '../composer';
 import { Empty, ErrorLine, HeaderButton, PageHeader } from '../components/Chrome';
 import { Menu, MenuItem, type Anchor } from '../components/Menu';
 import { useLongPress } from '../longPress';
+import { Search } from '../components/Search';
 
 // The index: every collection in the order the user keeps them. New ones come from the +.
 export function IndexPage({
   open,
   openSettings,
+  goTo,
 }: {
   open: (id: string) => void;
   openSettings: () => void;
+  /** Open the page a search result lives on. */
+  goTo: (place: Place) => void;
 }) {
   const { collections, refresh } = useCollections();
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +80,7 @@ export function IndexPage({
       />
       <main className="flex-1 overflow-y-auto">
         <div className="column px-3 py-2">
+          <Search goTo={goTo} />
           {collections.length === 0 ? (
             <Empty>No collections yet. Use + to start one for a project, a list, or your habits.</Empty>
           ) : (

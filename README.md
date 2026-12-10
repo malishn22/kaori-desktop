@@ -14,7 +14,8 @@ Three logs and an index, switched from the tab bar:
   months' lists wait at the top for the monthly migration.
 - **Future** — the months ahead, with what's planned for each: month-level bullets and
   bullets already pinned to a day.
-- **Index** — your collections: pages of their own for projects and lists (ordinary
+- **Index** — search everything you wrote (every word typed must appear; tap a result to
+  open its page), and your collections: pages of their own for projects and lists (ordinary
   bullets, nested and migrated like any log), and habit trackers (a month grid of habits ×
   days; tap a square to tick it).
 

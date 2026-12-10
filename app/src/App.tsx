@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { Place } from './api';
 import { monthStart, today } from './dates';
 import { CollectionsProvider } from './collections';
 import { ComposerProvider, useComposerState } from './composer';
@@ -38,6 +39,22 @@ function Frame() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const composer = useComposerState();
 
+  // Open the page a bullet lives on (a search result, a thread).
+  const goTo = (place: Place) => {
+    composer.setOpen(false);
+    setSettingsOpen(false);
+    if (place.scope === 'day') {
+      setDate(place.date);
+      setPage('daily');
+    } else if (place.scope === 'month') {
+      setMonth(place.date);
+      setPage('monthly');
+    } else {
+      setCollection(place.id);
+      setPage('index');
+    }
+  };
+
   // Phones: make sure the OS has every pending reminder after an app start.
   useEffect(() => syncPhoneReminders(), []);
   useEffect(() => installBackButton(), []);
@@ -74,7 +91,7 @@ function Frame() {
           ) : collection ? (
             <CollectionPage key={collection} id={collection} back={() => setCollection(null)} />
           ) : (
-            <IndexPage open={setCollection} openSettings={() => setSettingsOpen(true)} />
+            <IndexPage open={setCollection} openSettings={() => setSettingsOpen(true)} goTo={goTo} />
           ))}
       </div>
       <BottomBar
