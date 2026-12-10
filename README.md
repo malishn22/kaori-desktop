@@ -113,6 +113,13 @@ The Android Studio project is committed in `app/src-tauri/gen/android` (no need 
 
 `.cargo/config.toml` links the 64-bit Android library with 16 KB page alignment, which
 Android 15+ devices with 16 KB pages require.
+
+**Icon.** `app/scripts/draw-icon.ps1` draws the master
+(`app/src-tauri/icons/source/master-square-1024.png`) in the app's colours; then
+`npx tauri icon src-tauri/icons/source/master-square-1024.png` (in `app/`) makes every size,
+the Android launcher icons included. Keep `ic_launcher_background` in
+`gen/android/.../values/ic_launcher_background.xml` at `#161618` (the generator resets it
+to white) and delete the `icons/ios/` it adds.
 - `res/values*/themes.xml` — a dark window, so there is no white flash at start.
 
 Run on a phone (USB debugging on, `adb devices` lists it):
