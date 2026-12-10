@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { api, type Collection, type Entry } from '../api';
 import { useCollections } from '../collections';
 import { useLogPage } from '../journal';
+import { syncPhoneReminders } from '../phoneReminders';
 import { useComposer } from '../composer';
 import { EntryList } from '../components/EntryList';
 import { Empty, ErrorLine, HeaderButton, PageHeader } from '../components/Chrome';
@@ -26,6 +27,20 @@ export function CollectionPage({ id, back }: { id: string; back: () => void }) {
 
   const { run, error, setError, sel, actionsFor } = useLogPage(reload, entries);
   const habits = collection?.kind === 'habits';
+
+  // Not through `run`: it re-reads this page after a change, and this page's collection is
+  // gone — the re-read failed with "not found" and kept the page open.
+  async function removeCollection() {
+    try {
+      await api.deleteCollection(id);
+    } catch (e) {
+      setError(String(e));
+      return;
+    }
+    syncPhoneReminders(); // reminders on its bullets go with it
+    await refresh();
+    back();
+  }
 
   useComposer(
     useMemo(
@@ -78,11 +93,7 @@ export function CollectionPage({ id, back }: { id: string; back: () => void }) {
           collection={collection}
           onClose={() => setMenu(null)}
           rename={(name) => run(() => api.renameCollection(id, name))}
-          remove={() =>
-            void run(() => api.deleteCollection(id)).then((ok) => {
-              if (ok) back();
-            })
-          }
+          remove={() => void removeCollection()}
         />
       )}
     </div>
