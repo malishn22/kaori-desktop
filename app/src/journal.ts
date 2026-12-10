@@ -5,7 +5,7 @@ import { api, type Entry } from './api';
 import type { Actions } from './components/BulletMenu';
 import type { Anchor } from './components/Menu';
 import { today } from './dates';
-import { syncPhoneReminders } from './phoneReminders';
+import { askForReminders, syncPhoneReminders } from './phoneReminders';
 
 /**
  * `run(change)` applies a journal change and then calls `reload`. Errors from the core are
@@ -90,7 +90,10 @@ export function useActions(run: Run, clear: () => void) {
       indent: () => void run(() => api.indent(e.id)),
       outdent: () => void run(() => api.outdent(e.id)),
       move: (up) => void run(() => api.reorder(e.id, up)),
-      remind: (at) => void run(() => api.setReminder(e.id, at)),
+      remind: (at) => {
+        void run(() => api.setReminder(e.id, at));
+        if (at) void askForReminders();
+      },
       remove: () => void run(() => api.remove(e.id)).then(clear),
     }),
     [run, clear],

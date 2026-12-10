@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, type ImportReport } from '../api';
 import { useSettings } from '../settings';
 import { useCollections } from '../collections';
-import { syncPhoneReminders } from '../phoneReminders';
+import { askForReminders, phoneNotificationsAllowed, syncPhoneReminders } from '../phoneReminders';
 import { ErrorLine, PageHeader, SectionTitle } from '../components/Chrome';
 import { fieldClass } from '../components/Menu';
 
@@ -12,6 +12,12 @@ export function SettingsPage({ back }: { back: () => void }) {
   const { settings, update } = useSettings();
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
+  // Android only: false when the phone blocks Kaori's notifications.
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    void phoneNotificationsAllowed().then(setAllowed);
+  }, []);
 
   useEffect(() => setName(settings?.name ?? ''), [settings?.name]);
 
@@ -57,8 +63,10 @@ export function SettingsPage({ back }: { back: () => void }) {
               checked={settings.reminders}
               onChange={(e) =>
                 void attempt(async () => {
-                  await update({ reminders: e.target.checked });
-                  syncPhoneReminders();
+                  const on = e.target.checked;
+                  await update({ reminders: on });
+                  if (on) setAllowed(await askForReminders());
+                  else syncPhoneReminders();
                 })
               }
               className="size-4 accent-[var(--color-accent)]"
@@ -69,6 +77,12 @@ export function SettingsPage({ back }: { back: () => void }) {
             On desktop, reminders arrive while Kaori is open. On the phone, they arrive even when
             it's closed.
           </p>
+          {settings.reminders && allowed === false && (
+            <p className="px-1 pt-1 text-[12px] text-danger">
+              The phone is blocking Kaori's notifications. Allow them in Android Settings → Apps →
+              Kaori → Notifications.
+            </p>
+          )}
 
           <SectionTitle>Import from the old Kaori</SectionTitle>
           <ImportSection />
