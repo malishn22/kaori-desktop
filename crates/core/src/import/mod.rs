@@ -7,11 +7,11 @@
 //! items, skipped by default, can be brought in later with `include_archived`.
 //!
 //! - folders → list collections (an archived folder only if something active is in it)
-//! - notes → bullets, by the outline rules in [`outline`], each note as one bullet with the
-//!   rest nested under it ([`outline_note`]): on their folder's collection, else on the daily
-//!   log of the day they were written
+//! - notes → bullets, by the outline rules in [`outline`]: on their folder's collection, else
+//!   in the "Imported" collection
 //! - tasks → a task bullet (a multi-line title's other lines outlined under it): on their
-//!   folder's collection, else their due day if still open, else the day created
+//!   folder's collection, else their due day if still open, else in "Imported"
+//! - "Imported" lists its notes and tasks newest first, each note one bullet
 //! - routines → habits on a "routines" tracker, with their ticked days
 //! - the profile name → settings
 
@@ -130,6 +130,7 @@ pub struct ImportReport {
 }
 
 const ROUTINES_SOURCE: &str = "kaori-app:routines";
+const IMPORTED_SOURCE: &str = "kaori-app:imported";
 
 impl Journal {
     /// Import an old-app export. `tz` is the user's time zone: the old app stored instants in
@@ -185,6 +186,35 @@ impl Journal {
             report.collections += 1;
         }
 
+        // Folderless notes and tasks (except open tasks with a due day) go into one "Imported"
+        // collection beside the folders' ones, newest first — dated logs scattered them over
+        // hundreds of days. It is made only if something new needs it.
+        let folder_of =
+            |folder: &Option<String>| folder.as_ref().and_then(|f| folder_map.get(f)).cloned();
+        let needs_imported = export.notes.iter().any(|n| {
+            wanted(n.archived)
+                && !known.contains(&format!("kaori-app:note:{}", n.id))
+                && folder_of(&n.folder).is_none()
+                && !outline(&n.text).is_empty()
+        }) || export.tasks.iter().any(|t| {
+            wanted(t.archived)
+                && !known.contains(&format!("kaori-app:task:{}", t.id))
+                && folder_of(&t.folder).is_none()
+                && due_day(t, tz).is_none()
+        });
+        let imported = if needs_imported {
+            Some(match collection_by_source(&tx, IMPORTED_SOURCE)? {
+                Some(id) => id,
+                None => {
+                    report.collections += 1;
+                    insert_collection(&tx, "Imported", "list", IMPORTED_SOURCE)?
+                }
+            })
+        } else {
+            None
+        };
+        let in_imported = || imported.as_ref().map(Place::collection);
+
         // Notes → outlined bullets.
         for n in &export.notes {
             if !wanted(n.archived) {
@@ -200,13 +230,10 @@ impl Journal {
             if nodes.is_empty() {
                 continue;
             }
-            let place =
-                match n.folder.as_ref().and_then(|f| folder_map.get(f)) {
-                    Some(c) => Place::collection(c),
-                    None => Place::day(local_date(&n.created_at, tz).ok_or_else(|| {
-                        Error::Invalid(format!("note {} has a bad createdAt", n.id))
-                    })?),
-                };
+            let place = match folder_of(&n.folder) {
+                Some(c) => Place::collection(c),
+                None => in_imported().ok_or(Error::Invalid("no Imported collection".into()))?,
+            };
             let stamp = Stamp {
                 source: &source,
                 created_at: &n.created_at,
@@ -227,7 +254,7 @@ impl Journal {
 
         // Tasks → a task bullet; the other lines of a multi-line title outlined under it. A
         // task in a folder goes onto that folder's collection; an open task with a due date
-        // goes on its due day (that's when it is to be done); anything else on the day created.
+        // goes on its due day (that's when it is to be done); anything else into "Imported".
         for t in &export.tasks {
             if !wanted(t.archived) {
                 report.archived_skipped += 1;
@@ -238,18 +265,11 @@ impl Journal {
                 report.skipped += 1;
                 continue;
             }
-            let place = match t.folder.as_ref().and_then(|f| folder_map.get(f)) {
-                Some(collection) => Place::collection(collection),
-                None => {
-                    let due = t
-                        .due_date
-                        .as_deref()
-                        .filter(|_| !t.done)
-                        .and_then(|d| local_date(d, tz));
-                    let created = local_date(&t.created_at, tz).ok_or_else(|| {
-                        Error::Invalid(format!("task {} has a bad createdAt", t.id))
-                    })?;
-                    Place::day(due.unwrap_or(created))
+            let place = match (folder_of(&t.folder), due_day(t, tz)) {
+                (Some(collection), _) => Place::collection(collection),
+                (None, Some(due)) => Place::day(due),
+                (None, None) => {
+                    in_imported().ok_or(Error::Invalid("no Imported collection".into()))?
                 }
             };
             let (first, rest) = t.title.split_once('\n').unwrap_or((&t.title, ""));
@@ -289,6 +309,12 @@ impl Journal {
             let children = insert_outline(&tx, &place, Some(&id), &outline(rest), &stamp)?;
             report.bullets += children.len();
             report.tasks += 1;
+        }
+
+        // Notes and tasks were inserted in the export's order (all notes, then all tasks):
+        // order "Imported" newest first instead.
+        if let Some(id) = &imported {
+            newest_first(&tx, id)?;
         }
 
         // Routines → habits on one "routines" tracker, with their completed days as ticks.
@@ -478,6 +504,34 @@ fn insert_collection(tx: &Transaction, name: &str, kind: &str, source: &str) -> 
     Ok(id)
 }
 
+/// The day an old task belongs on, if it is open and has a due date.
+fn due_day<Tz: TimeZone>(t: &OldTask, tz: &Tz) -> Option<NaiveDate> {
+    t.due_date
+        .as_deref()
+        .filter(|_| !t.done)
+        .and_then(|d| local_date(d, tz))
+}
+
+/// Renumber a collection's top-level bullets newest first (by when they were written).
+fn newest_first(tx: &Transaction, collection: &str) -> Result<()> {
+    let ids: Vec<String> = tx
+        .prepare(
+            "SELECT id FROM entries WHERE collection_id = ?1 AND scope = 'collection'
+             AND parent_id IS NULL AND deleted_at IS NULL
+             ORDER BY created_at DESC, position",
+        )?
+        .query_map(params![collection], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    let ts = now();
+    for (position, id) in ids.iter().enumerate() {
+        tx.execute(
+            "UPDATE entries SET position = ?2, updated_at = ?3 WHERE id = ?1 AND position != ?2",
+            params![id, position as i64, ts],
+        )?;
+    }
+    Ok(())
+}
+
 fn local_datetime<Tz: TimeZone>(iso: &str, tz: &Tz) -> Option<NaiveDateTime> {
     DateTime::parse_from_rfc3339(iso)
         .ok()
@@ -525,13 +579,24 @@ mod tests {
         FixedOffset::east_opt(3 * 3600).unwrap()
     }
 
+    /// The "Imported" collection's bullets.
+    fn imported(j: &crate::db::Journal) -> Vec<crate::model::Entry> {
+        let c = j
+            .collections()
+            .unwrap()
+            .into_iter()
+            .find(|c| c.collection.name == "Imported")
+            .expect("an Imported collection");
+        j.place(&Place::collection(&c.collection.id)).unwrap()
+    }
+
     #[test]
     fn dry_run_reports_without_writing() {
         let mut j = journal();
         let r = j.import_old_app(EXPORT, true, false, &istanbul()).unwrap();
         assert_eq!(
             (r.collections, r.notes, r.tasks, r.habits, r.habit_ticks),
-            (3, 2, 4, 1, 2)
+            (4, 2, 4, 1, 2)
         );
         // n1: heading + 2 items + task; n2: 2 paragraphs; t4: 3 lines under the task.
         assert_eq!(r.bullets, 4 + 2 + 3);
@@ -568,16 +633,14 @@ mod tests {
         assert_eq!(garden[0].source.as_deref(), Some("kaori-app:note:n1"));
         assert_eq!(garden[0].created_at, "2026-03-01T09:00:00.000Z");
 
-        // 22:30 UTC on 1 March is already 2 March in Istanbul.
-        let night = j.day(d("2026-03-02")).unwrap();
-        let notes: Vec<_> = night.iter().filter(|e| e.kind == Kind::Note).collect();
+        // A note without a folder goes under its month in "Imported".
+        let imported = imported(&j);
+        let notes: Vec<_> = imported
+            .iter()
+            .filter(|e| e.source.as_deref() == Some("kaori-app:note:n2"))
+            .collect();
         assert_eq!(notes[0].text, "a thought at night\nthat runs on");
         assert_eq!(notes[1].text, "see https://example.org");
-        assert_eq!(
-            (notes[0].depth, notes[1].depth),
-            (0, 1),
-            "one note, one bullet"
-        );
         assert!(notes[0].links.is_empty());
         assert_eq!(
             notes[1]
@@ -603,13 +666,16 @@ mod tests {
             vec![
                 ("work", CollectionKind::List),
                 ("home", CollectionKind::List),
+                ("Imported", CollectionKind::List),
                 ("routines", CollectionKind::Habits)
             ],
             "the archived, unused folder is skipped"
         );
 
-        let late = j.day(d("2026-03-02")).unwrap();
-        let task = late.iter().find(|e| e.kind == Kind::Task).unwrap();
+        let task = imported(&j)
+            .into_iter()
+            .find(|e| e.text == "late night task")
+            .unwrap();
         assert_eq!(
             (task.text.as_str(), task.priority),
             ("late night task", true)
@@ -624,23 +690,29 @@ mod tests {
         );
         assert_eq!(work[0].scope, Scope::Collection);
 
+        // An open task with a due date stays on its due day.
         let due = j.day(d("2026-12-20")).unwrap();
+        assert_eq!(due[0].text, "dentist call");
         assert_eq!(due[0].remind_at.as_deref(), Some("2026-12-20T09:30:00"));
 
-        let homework = j.day(d("2026-04-01")).unwrap();
+        // Folderless items: one "Imported" collection, newest first, each note one bullet.
+        let imported = imported(&j);
         assert_eq!(
-            texts(&homework),
+            texts(&imported),
             vec![
                 (0, "Homework:"),
                 (1, "Page 93:"),
                 (2, "Nr. 1"),
-                (2, "Nr. 2")
+                (2, "Nr. 2"),
+                (0, "a thought at night\nthat runs on"),
+                (1, "see https://example.org"),
+                (0, "late night task"),
             ]
         );
-        assert_eq!(homework[0].kind, Kind::Task);
-        assert_eq!(homework[2].state, State::Done);
+        assert_eq!(imported[0].kind, Kind::Task);
+        assert_eq!(imported[2].state, State::Done);
 
-        let tracker = &index[2].collection.id;
+        let tracker = &index[3].collection.id;
         let marks = j
             .habit_marks(tracker, d("2026-12-01"), d("2026-12-31"))
             .unwrap();
@@ -658,15 +730,69 @@ mod tests {
             "only the archived folder, note and task are new"
         );
         assert_eq!(again.archived_skipped, 0);
-        let ticked = j.day(d("2026-04-02")).unwrap();
+        // The archived task is the newest, so it goes to the top of "Imported".
+        let rows = imported(&j);
         assert_eq!(
-            (ticked[0].text.as_str(), ticked[0].state),
+            (rows[0].text.as_str(), rows[0].state),
             ("already ticked inline", State::Done),
             "a checkbox on the title's first line is dropped"
         );
-        assert_eq!(j.collections().unwrap().len(), 4);
+        assert_eq!(j.collections().unwrap().len(), 5);
         let third = j.import_old_app(EXPORT, false, true, &istanbul()).unwrap();
         assert_eq!(third.notes + third.tasks + third.collections, 0);
+        let tops = imported(&j).iter().filter(|e| e.depth == 0).count();
+        assert_eq!(tops, 4, "no duplicates");
+    }
+
+    #[test]
+    fn imported_is_newest_first_across_notes_and_tasks() {
+        let mut j = journal();
+        let export = r#"{
+          "notes": [
+            { "id": "a", "text": "note on the 10th\n\nits second paragraph", "createdAt": "2026-05-10T09:00:00.000Z" },
+            { "id": "b", "text": "note on the 20th", "createdAt": "2026-05-20T09:00:00.000Z" },
+            { "id": "c", "text": "june note", "createdAt": "2026-06-01T09:00:00.000Z" }
+          ],
+          "tasks": [
+            { "id": "x", "title": "task on the 5th", "done": true, "createdAt": "2026-05-05T09:00:00.000Z" },
+            { "id": "y", "title": "task on the 15th", "createdAt": "2026-05-15T09:00:00.000Z" }
+          ]
+        }"#;
+        j.import_old_app(export, false, false, &istanbul()).unwrap();
+        assert_eq!(
+            texts(&imported(&j)),
+            vec![
+                (0, "june note"),
+                (0, "note on the 20th"),
+                (0, "task on the 15th"),
+                (0, "note on the 10th"),
+                (1, "its second paragraph"),
+                (0, "task on the 5th"),
+            ]
+        );
+    }
+
+    #[test]
+    fn no_imported_collection_when_everything_has_a_place() {
+        let mut j = journal();
+        let export = r#"{
+          "folders": [{ "id": "f", "name": "work" }],
+          "notes": [{ "id": "a", "folder": "f", "text": "filed", "createdAt": "2026-05-10T09:00:00.000Z" }],
+          "tasks": [{ "id": "t", "title": "due soon", "dueDate": "2026-05-12T09:00:00.000Z", "createdAt": "2026-05-01T09:00:00.000Z" }]
+        }"#;
+        let r = j.import_old_app(export, false, false, &istanbul()).unwrap();
+        assert_eq!(r.collections, 1);
+        let names: Vec<_> = j
+            .collections()
+            .unwrap()
+            .into_iter()
+            .map(|c| c.collection.name)
+            .collect();
+        assert_eq!(names, vec!["work"]);
+        assert_eq!(
+            texts(&j.day(d("2026-05-12")).unwrap()),
+            vec![(0, "due soon")]
+        );
     }
 
     #[test]
