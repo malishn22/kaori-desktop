@@ -8,6 +8,7 @@
     "core:app:allow-register-listener",
     "core:app:allow-remove-listener",
     "core:app:allow-exit",
-    "notification:default"
+    "notification:default",
+    "opener:default"
   ]
 }

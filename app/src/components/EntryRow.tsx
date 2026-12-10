@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Entry } from '../api';
 import type { Anchor } from './Menu';
 import { Bullet } from './Bullet';
+import { LinkedText } from './LinkedText';
 import { useLongPress } from '../longPress';
 
 type Props = {
@@ -103,7 +104,7 @@ export function EntryRow({
               entry.state === 'irrelevant' ? 'line-through decoration-ink4' : ''
             }`}
           >
-            {entry.text}
+            <LinkedText text={entry.text} links={entry.links} />
           </span>
         )}
         {meta && !editing && (
