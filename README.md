@@ -117,7 +117,9 @@ Android 15+ devices with 16 KB pages require.
 **Icon.** `app/scripts/draw-icon.ps1` draws the master
 (`app/src-tauri/icons/source/master-square-1024.png`) in the app's colours; then
 `npx tauri icon src-tauri/icons/source/master-square-1024.png` (in `app/`) makes every size,
-the Android launcher icons included. Keep `ic_launcher_background` in
+the Android launcher icons included. Then run `app/scripts/android-icon-foreground.ps1`:
+`tauri icon` fills Android's whole 108 dp foreground, of which launchers show only the middle
+72 dp, so the sphere would come out half again too large. Keep `ic_launcher_background` in
 `gen/android/.../values/ic_launcher_background.xml` at `#161618` (the generator resets it
 to white) and delete the `icons/ios/` it adds.
 - `res/values*/themes.xml` — a dark window, so there is no white flash at start.
