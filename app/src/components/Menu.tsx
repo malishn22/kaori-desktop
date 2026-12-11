@@ -70,11 +70,19 @@ export function Menu({
         role="menu"
         onKeyDown={onKeyDown}
         onClick={(e) => e.stopPropagation()}
-        className={
+        // A long-press opens this under a finger still held down; Android's own long-press
+        // (select text) then lands here. No selecting or callout on the menu's text — form
+        // fields in it (rename, dates) keep theirs.
+        onContextMenu={(e) => {
+          if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+            e.preventDefault();
+          }
+        }}
+        className={`no-callout ${
           narrow
             ? 'absolute inset-x-0 bottom-0 max-h-[80vh] overflow-y-auto rounded-t-2xl border-t border-edge bg-bar pb-[max(var(--safe-bottom),12px)] pt-2'
             : 'absolute max-h-[80vh] overflow-y-auto rounded-xl border border-edge bg-bar py-1.5'
-        }
+        }`}
         style={narrow ? undefined : { left: pos.left, top: pos.top, width: WIDTH }}
       >
         {narrow && <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-edge" />}

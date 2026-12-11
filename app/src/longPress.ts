@@ -38,6 +38,8 @@ export function useLongPress<T = void>(open: (at: Anchor, item: T) => void) {
       timer.current = setTimeout(() => {
         timer.current = null;
         opened.current = true;
+        // Android may have started selecting text under the finger in the same instant.
+        window.getSelection()?.removeAllRanges();
         open(at, item);
       }, DELAY);
     },

@@ -103,6 +103,24 @@ body {
   }
 }
 
+/* On a touch screen a long-press means "menu", never "select this text": Android's WebView
+   otherwise selects whatever static text is nearest a held finger (a sheet that just opened
+   under it, an empty-page hint). Text fields keep selection, for editing. */
+@media (pointer: coarse) {
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  input,
+  textarea,
+  [contenteditable] {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+}
+
 /* Bullets open their menu on long-press; keep the OS's own text-selection callout out of it. */
 .no-callout {
   -webkit-touch-callout: none;
