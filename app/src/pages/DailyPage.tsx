@@ -61,7 +61,8 @@ export function DailyPage({ date, setDate }: { date: string; setDate: (d: string
     <div className="flex h-full flex-col" onClick={sel.clear}>
       <PageHeader
         title={longLabel(date)}
-        subtitle={relativeLabel(date)}
+        // Days without a label keep the empty line, so the bar doesn't resize between days.
+        subtitle={relativeLabel(date) ?? '\u00a0'}
         subtitleAccent={isToday}
         onTitle={isToday ? undefined : () => setDate(today())}
         onPrev={() => setDate(addDays(date, -1))}
