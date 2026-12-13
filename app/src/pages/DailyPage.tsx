@@ -1,8 +1,9 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type Entry } from '../api';
 import { addDays, longLabel, relativeLabel, shortLabel, today } from '../dates';
 import { useLogPage } from '../journal';
 import { useComposer } from '../composer';
+import { useSwipe } from '../swipe';
 import { EntryList } from '../components/EntryList';
 import { Earlier, Empty, ErrorLine, PageHeader } from '../components/Chrome';
 import { DailyReflection, type DailyMode } from '../components/DailyReflection';
@@ -17,11 +18,19 @@ export function DailyPage({ date, setDate }: { date: string; setDate: (d: string
   const [reflecting, setReflecting] = useState<DailyMode | null>(null);
   const suggested: DailyMode = new Date().getHours() < 15 ? 'morning' : 'evening';
 
+  // The day on screen now. Changing days quickly can leave an earlier day's load (or the reload
+  // after a change to it) finishing late; its bullets must not land under the new date.
+  const shown = useRef(date);
+  useEffect(() => {
+    shown.current = date;
+  }, [date]);
+
   const reload = useCallback(async () => {
     const [day, old] = await Promise.all([
       api.day(date),
       date === today() ? api.openTasksBefore(date) : Promise.resolve([]),
     ]);
+    if (shown.current !== date) return;
     setEntries(day);
     setCarried(old);
   }, [date]);
@@ -40,6 +49,14 @@ export function DailyPage({ date, setDate }: { date: string; setDate: (d: string
     ),
   );
 
+  const swipeTo = (days: number) => {
+    // A swipe doesn't take focus the way a tap does; a bullet being edited saves on blur.
+    (document.activeElement as HTMLElement | null)?.blur();
+    sel.clear();
+    setDate(addDays(date, days));
+  };
+  const swipe = useSwipe({ onLeft: () => swipeTo(1), onRight: () => swipeTo(-1) });
+
   return (
     <div className="flex h-full flex-col" onClick={sel.clear}>
       <PageHeader
@@ -50,8 +67,8 @@ export function DailyPage({ date, setDate }: { date: string; setDate: (d: string
         onPrev={() => setDate(addDays(date, -1))}
         onNext={() => setDate(addDays(date, 1))}
       />
-      <main className="flex-1 overflow-y-auto">
-        <div className="column px-3 py-2">
+      <main className="flex-1 touch-pan-y overflow-x-hidden overflow-y-auto" {...swipe.props}>
+        <div ref={swipe.content} className="column px-3 py-2">
           {isToday && (
             <div className="mb-2 flex gap-2 text-[13px]">
               {(['morning', 'evening'] as DailyMode[]).map((m) => (

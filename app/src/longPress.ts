@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type { Anchor } from './components/Menu';
 
-const DELAY = 500; // ms, about Android's own long-press timeout
-const SLOP = 10; // px a finger may drift before it counts as a scroll or drag
+export const DELAY = 500; // ms, about Android's own long-press timeout
+export const SLOP = 10; // px a finger may drift before it counts as a scroll or drag
 
 /**
  * Open a menu on right-click (desktop) and on long-press (phone). Android's WebView usually
