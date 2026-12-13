@@ -40,8 +40,6 @@ export function DaySheet({
   const { signifiers } = useSignifiers();
   const [chip, setChip] = useState(CHIPS[0].id);
   const [text, setText] = useState('');
-  // The bullet whose ✕ was tapped once: a second tap takes it off the day.
-  const [removing, setRemoving] = useState<string | null>(null);
   const closeIf = (ok: boolean) => ok && onClose();
   // Struck and carried bullets can't be the plan.
   const pickable = bullets.filter((e) => e.state === 'open' || e.state === 'done');
@@ -113,14 +111,10 @@ export function DaySheet({
               <button
                 type="button"
                 aria-label={`Remove ${e.text} from this day`}
-                onClick={() =>
-                  removing === e.id ? void run(() => api.takeOffDay(e.id)) : setRemoving(e.id)
-                }
-                className={`shrink-0 px-4 py-2 text-[13px] pointer-coarse:py-3 ${
-                  removing === e.id ? 'text-danger' : 'text-ink4 hover:text-ink2'
-                }`}
+                onClick={() => void run(() => api.takeOffDay(e.id))}
+                className="shrink-0 px-4 py-2 text-[13px] text-ink4 hover:text-ink2 pointer-coarse:py-3"
               >
-                {removing === e.id ? 'Remove?' : '✕'}
+                ✕
               </button>
             </div>
           ))}
