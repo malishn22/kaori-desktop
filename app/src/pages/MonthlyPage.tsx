@@ -3,13 +3,16 @@ import { api, type Entry } from '../api';
 import { addMonths, calendarDay, daysOfMonth, fromKey, monthLabel, monthStart, today } from '../dates';
 import { useLogPage } from '../journal';
 import { useComposer } from '../composer';
+import { glyph } from '../components/Bullet';
+import { DaySheet } from '../components/DaySheet';
 import { EntryList } from '../components/EntryList';
+import type { Anchor } from '../components/Menu';
 import { PeriodReflection } from '../components/PeriodReflection';
 import { Earlier, Empty, ErrorLine, PageHeader, SectionTitle } from '../components/Chrome';
 
-// The monthly log: a calendar of the month's days with the events logged on each, and the
-// month's task list. On the current month, open tasks from earlier months' lists are folded
-// into one line for the monthly migration.
+// The monthly log: a calendar with the one thing planned for each day (tap a day to plan it),
+// and the month's actions. On the current month, open ones from earlier months' lists are
+// folded into one line for the monthly migration.
 export function MonthlyPage({
   month,
   setMonth,
@@ -20,21 +23,21 @@ export function MonthlyPage({
   openDay: (date: string) => void;
 }) {
   const [tasks, setTasks] = useState<Entry[]>([]);
-  const [events, setEvents] = useState<Entry[]>([]);
+  const [plans, setPlans] = useState<Map<string, Entry>>(new Map());
   const [carried, setCarried] = useState<Entry[]>([]);
   const [logged, setLogged] = useState<Entry[]>([]);
   const t = today();
   const isCurrent = month === monthStart(t);
 
   const reload = useCallback(async () => {
-    const [list, cal, old, days] = await Promise.all([
+    const [list, planned, old, days] = await Promise.all([
       api.monthTasks(month),
-      api.calendar(month),
+      api.monthPlans(month),
       month === monthStart(today()) ? api.openMonthTasksBefore(month) : Promise.resolve([]),
       api.monthDays(month),
     ]);
     setTasks(list);
-    setEvents(cal);
+    setPlans(new Map(planned.map((e) => [e.logDate, e])));
     setCarried(old);
     setLogged(days);
   }, [month]);
@@ -42,6 +45,7 @@ export function MonthlyPage({
   const visible = useMemo(() => [...carried, ...tasks, ...logged], [carried, tasks, logged]);
   const { run, error, setError, sel, actionsFor } = useLogPage(reload, visible);
   const [reflecting, setReflecting] = useState(false);
+  const [sheet, setSheet] = useState<{ day: string; at: Anchor } | null>(null);
   const lastMonth = addMonths(month, -1);
   const list = { sel, run, actionsFor };
 
@@ -55,12 +59,6 @@ export function MonthlyPage({
     ),
   );
 
-  const eventsByDay = useMemo(() => {
-    const map = new Map<string, Entry[]>();
-    for (const e of events) map.set(e.logDate, [...(map.get(e.logDate) ?? []), e]);
-    return map;
-  }, [events]);
-
   // Everything logged on the month's days, by day, in reading order (the core sorts it).
   const loggedByDay = useMemo(() => {
     const groups: [string, Entry[]][] = [];
@@ -71,7 +69,14 @@ export function MonthlyPage({
     }
     return groups;
   }, [logged]);
-  const countByDay = useMemo(() => new Map(loggedByDay.map(([day, es]) => [day, es.length])), [loggedByDay]);
+  const bulletsByDay = useMemo(() => new Map(loggedByDay), [loggedByDay]);
+
+  // What can be moved onto a day: the month's open actions, then those logged on its earlier
+  // days (an action only moves forward).
+  const movableTo = (day: string) => {
+    const open = (e: Entry) => e.kind === 'task' && e.state === 'open';
+    return [...carried, ...tasks, ...logged.filter((e) => e.logDate < day)].filter(open);
+  };
 
   return (
     <div className="flex h-full flex-col" onClick={sel.clear}>
@@ -101,16 +106,17 @@ export function MonthlyPage({
               <ol>
                 {daysOfMonth(month).map((day) => {
                   const { num, weekday } = calendarDay(day);
-                  const dayEvents = eventsByDay.get(day) ?? [];
+                  const plan = plans.get(day);
+                  const others = (bulletsByDay.get(day)?.length ?? 0) - (plan ? 1 : 0);
                   return (
                     <li key={day}>
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          openDay(day);
+                          setSheet({ day, at: { x: e.clientX, y: e.clientY } });
                         }}
-                        className="flex w-full items-baseline gap-2 rounded-md px-1 py-[3px] text-left text-[13px] xl:text-[14px] hover:bg-field/60"
+                        className="flex w-full items-baseline gap-2 rounded-md px-1 py-[3px] text-left text-[13px] xl:text-[14px] hover:bg-field/60 pointer-coarse:py-2"
                       >
                         <span
                           className={`w-5 shrink-0 text-right tabular-nums ${day === t ? 'text-accent' : 'text-ink3'}`}
@@ -118,12 +124,22 @@ export function MonthlyPage({
                           {num}
                         </span>
                         <span className="w-3 shrink-0 text-ink4">{weekday}</span>
-                        <span className="min-w-0 flex-1 truncate text-ink2">
-                          {dayEvents.map((e) => e.text).join(' · ')}
+                        <span
+                          className={`min-w-0 flex-1 truncate ${plan?.state === 'done' ? 'text-ink4' : 'text-ink2'}`}
+                        >
+                          {plan && (
+                            <>
+                              <span className="mr-1.5 inline-block w-3 text-center text-ink3">{glyph(plan)}</span>
+                              {plan.text}
+                            </>
+                          )}
                         </span>
-                        {countByDay.has(day) && (
-                          <span className="shrink-0 text-[11px] tabular-nums text-ink4" aria-label="bullets logged">
-                            {countByDay.get(day)}
+                        {others > 0 && (
+                          <span
+                            className="shrink-0 text-[11px] tabular-nums text-ink4"
+                            aria-label={`${others} more logged`}
+                          >
+                            +{others}
                           </span>
                         )}
                       </button>
@@ -175,6 +191,18 @@ export function MonthlyPage({
         </div>
       </main>
       <ErrorLine error={error} onClose={() => setError(null)} />
+      {sheet && (
+        <DaySheet
+          date={sheet.day}
+          at={sheet.at}
+          plan={plans.get(sheet.day)}
+          bullets={bulletsByDay.get(sheet.day) ?? []}
+          movable={movableTo(sheet.day)}
+          run={run}
+          openDay={() => openDay(sheet.day)}
+          onClose={() => setSheet(null)}
+        />
+      )}
       {reflecting && (
         <PeriodReflection period={{ month: lastMonth }} run={run} onClose={() => setReflecting(false)} />
       )}

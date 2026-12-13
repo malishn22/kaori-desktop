@@ -13,7 +13,9 @@ use chrono::{Months, NaiveDate, SecondsFormat, Utc};
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, named_params, params};
 
 use crate::error::{Error, Result};
-use crate::model::{CollectionKind, Entry, Kind, NewEntry, Place, Scope, State, month_start};
+use crate::model::{
+    CollectionKind, Entry, Kind, NewEntry, Place, Scope, Signifier, State, month_start,
+};
 use crate::parse::parse_line;
 
 /// Schema migrations, applied in order. `PRAGMA user_version` records how many have run.
@@ -224,6 +226,16 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (collection_id, date)
     );
     ",
+    // 9 — the monthly calendar shows one planned thing per day: the bullet chosen for a day.
+    // A day without a row falls back to its first action or experience (see `plans.rs`).
+    "
+    CREATE TABLE day_plans (
+        date        TEXT PRIMARY KEY,
+        entry_id    TEXT NOT NULL REFERENCES entries (id),
+        updated_at  TEXT NOT NULL,
+        deleted_at  TEXT
+    );
+    ",
 ];
 
 pub(crate) const ENTRY_COLUMNS: &str = "id, kind, text, state, priority, inspiration, scope, \
@@ -312,18 +324,6 @@ impl Journal {
     /// The monthly task list for the month containing `date`.
     pub fn month_tasks(&self, date: NaiveDate) -> Result<Vec<Entry>> {
         self.place(&Place::month(date))
-    }
-
-    /// The monthly calendar: every event logged on a day of the month containing `date`,
-    /// in date order. Events are logged in daily logs; the calendar is a view over them.
-    pub fn calendar(&self, date: NaiveDate) -> Result<Vec<Entry>> {
-        let start = month_start(date);
-        let end = start + Months::new(1);
-        self.select(
-            "scope = 'day' AND kind = 'event' AND log_date >= ?1 AND log_date < ?2
-             ORDER BY log_date, position",
-            params![start.to_string(), end.to_string()],
-        )
     }
 
     /// Everything logged on the days of the month containing `date` (every kind, nested as
@@ -442,47 +442,9 @@ impl Journal {
     /// Rapid logging: parse `text` (one bullet per line, indentation for nesting) and append
     /// the bullets to `place`. With `parent_id`, top-level lines nest under that bullet.
     pub fn log(&mut self, place: Place, text: &str, parent_id: Option<&str>) -> Result<Vec<Entry>> {
-        let place = place.normalized();
         let key = self.signifiers()?;
-        let symbols: Vec<&str> = key.iter().map(|s| s.symbol.as_str()).collect();
         let tx = self.conn.transaction()?;
-        // stack[d] = the last bullet created at depth d, i.e. the parent for depth d + 1.
-        let mut stack: Vec<String> = Vec::new();
-        let mut created = Vec::new();
-        for line in text.lines() {
-            let Some(parsed) = parse_line(line, &symbols) else {
-                continue;
-            };
-            let signs: Vec<String> = parsed
-                .signs
-                .iter()
-                .filter_map(|sym| key.iter().find(|s| &s.symbol == sym).map(|s| s.id.clone()))
-                .collect();
-            // A line can only nest one level deeper than the line before it.
-            let depth = (parsed.depth as usize).min(stack.len());
-            stack.truncate(depth);
-            let parent = match stack.last() {
-                Some(p) => Some(p.clone()),
-                None => parent_id.map(str::to_string),
-            };
-            let new = NewEntry {
-                place: place.clone(),
-                kind: parsed.kind,
-                text: parsed.text,
-                priority: parsed.priority,
-                inspiration: parsed.inspiration,
-                parent_id: parent,
-            };
-            let id = insert_entry(&tx, &new, parsed.state, None)?;
-            if parsed.explore || !signs.is_empty() {
-                tx.execute(
-                    "UPDATE entries SET explore = ?2, signs = ?3 WHERE id = ?1",
-                    params![id, parsed.explore, json_list(&signs)],
-                )?;
-            }
-            stack.push(id.clone());
-            created.push(id);
-        }
+        let created = log_lines(&tx, &key, place, text, parent_id)?;
         tx.commit()?;
         created.iter().map(|id| self.get(id)).collect()
     }
@@ -698,65 +660,8 @@ impl Journal {
     /// The original becomes `<` scheduled when the target is a day or month still ahead of
     /// `today`, `>` migrated otherwise. Returns the copy.
     pub fn migrate(&mut self, id: &str, target: Place, today: NaiveDate) -> Result<Entry> {
-        let target = target.normalized();
-        let entry = self.get(id)?;
-        if entry.kind != Kind::Task {
-            return Err(Error::Invalid("only tasks are migrated".into()));
-        }
-        if entry.state != State::Open {
-            return Err(Error::Invalid(
-                "only open tasks can be carried forward".into(),
-            ));
-        }
-        let allowed = match (&entry.place(), &target) {
-            (_, Place::Collection { id: to }) => {
-                let kind = crate::collections::collection_kind(&self.conn, to)?;
-                if kind != CollectionKind::List {
-                    return Err(Error::Invalid(
-                        "tasks can't be moved onto a habit tracker".into(),
-                    ));
-                }
-                entry.collection_id.as_deref() != Some(to.as_str())
-                    || entry.scope != Scope::Collection
-            }
-            (Place::Collection { .. }, _) => true,
-            (Place::Day { date: from }, Place::Day { date: to }) => to > from,
-            (
-                Place::Day { date: from } | Place::Month { date: from },
-                Place::Month { date: to },
-            ) => *to > month_start(*from),
-            (Place::Month { date: from }, Place::Day { date: to }) => to >= from,
-        };
-        if !allowed {
-            return Err(Error::Invalid(
-                "a task can only move to a later day, a later month, or another collection".into(),
-            ));
-        }
-        let in_future = match &target {
-            Place::Day { date } => *date > today,
-            Place::Month { date } => *date > month_start(today),
-            Place::Collection { .. } => false,
-        };
-        let original_state = if in_future {
-            State::Scheduled
-        } else {
-            State::Migrated
-        };
-
         let tx = self.conn.transaction()?;
-        tx.execute(
-            "UPDATE entries SET state = ?2, updated_at = ?3 WHERE id = ?1",
-            params![id, original_state.as_str(), now()],
-        )?;
-        let copy = NewEntry {
-            place: target,
-            kind: entry.kind,
-            text: entry.text.clone(),
-            priority: entry.priority,
-            inspiration: entry.inspiration,
-            parent_id: None,
-        };
-        let copy_id = insert_entry(&tx, &copy, State::Open, Some(&entry))?;
+        let copy_id = carry(&tx, id, target, today)?;
         tx.commit()?;
         self.get(&copy_id)
     }
@@ -810,6 +715,117 @@ pub(crate) fn json_list(ids: &[String]) -> String {
 
 pub(crate) fn new_id() -> String {
     uuid::Uuid::now_v7().to_string()
+}
+
+/// The body of [`Journal::log`], in the caller's transaction: parse and insert each line,
+/// knowing the user's signifiers (`key`). Returns the new ids in order.
+pub(crate) fn log_lines(
+    tx: &Transaction,
+    key: &[Signifier],
+    place: Place,
+    text: &str,
+    parent_id: Option<&str>,
+) -> Result<Vec<String>> {
+    let place = place.normalized();
+    let symbols: Vec<&str> = key.iter().map(|s| s.symbol.as_str()).collect();
+    // stack[d] = the last bullet created at depth d, i.e. the parent for depth d + 1.
+    let mut stack: Vec<String> = Vec::new();
+    let mut created = Vec::new();
+    for line in text.lines() {
+        let Some(parsed) = parse_line(line, &symbols) else {
+            continue;
+        };
+        let signs: Vec<String> = parsed
+            .signs
+            .iter()
+            .filter_map(|sym| key.iter().find(|s| &s.symbol == sym).map(|s| s.id.clone()))
+            .collect();
+        // A line can only nest one level deeper than the line before it.
+        let depth = (parsed.depth as usize).min(stack.len());
+        stack.truncate(depth);
+        let parent = match stack.last() {
+            Some(p) => Some(p.clone()),
+            None => parent_id.map(str::to_string),
+        };
+        let new = NewEntry {
+            place: place.clone(),
+            kind: parsed.kind,
+            text: parsed.text,
+            priority: parsed.priority,
+            inspiration: parsed.inspiration,
+            parent_id: parent,
+        };
+        let id = insert_entry(tx, &new, parsed.state, None)?;
+        if parsed.explore || !signs.is_empty() {
+            tx.execute(
+                "UPDATE entries SET explore = ?2, signs = ?3 WHERE id = ?1",
+                params![id, parsed.explore, json_list(&signs)],
+            )?;
+        }
+        stack.push(id.clone());
+        created.push(id);
+    }
+    Ok(created)
+}
+
+/// The body of [`Journal::migrate`], in the caller's transaction. Returns the copy's id.
+pub(crate) fn carry(tx: &Transaction, id: &str, target: Place, today: NaiveDate) -> Result<String> {
+    let target = target.normalized();
+    let entry = get_entry(tx, id)?;
+    if entry.kind != Kind::Task {
+        return Err(Error::Invalid("only tasks are migrated".into()));
+    }
+    if entry.state != State::Open {
+        return Err(Error::Invalid(
+            "only open tasks can be carried forward".into(),
+        ));
+    }
+    let allowed = match (&entry.place(), &target) {
+        (_, Place::Collection { id: to }) => {
+            let kind = crate::collections::collection_kind(tx, to)?;
+            if kind != CollectionKind::List {
+                return Err(Error::Invalid(
+                    "tasks can't be moved onto a habit tracker".into(),
+                ));
+            }
+            entry.collection_id.as_deref() != Some(to.as_str()) || entry.scope != Scope::Collection
+        }
+        (Place::Collection { .. }, _) => true,
+        (Place::Day { date: from }, Place::Day { date: to }) => to > from,
+        (Place::Day { date: from } | Place::Month { date: from }, Place::Month { date: to }) => {
+            *to > month_start(*from)
+        }
+        (Place::Month { date: from }, Place::Day { date: to }) => to >= from,
+    };
+    if !allowed {
+        return Err(Error::Invalid(
+            "a task can only move to a later day, a later month, or another collection".into(),
+        ));
+    }
+    let in_future = match &target {
+        Place::Day { date } => *date > today,
+        Place::Month { date } => *date > month_start(today),
+        Place::Collection { .. } => false,
+    };
+    let original_state = if in_future {
+        State::Scheduled
+    } else {
+        State::Migrated
+    };
+
+    tx.execute(
+        "UPDATE entries SET state = ?2, updated_at = ?3 WHERE id = ?1",
+        params![id, original_state.as_str(), now()],
+    )?;
+    let copy = NewEntry {
+        place: target,
+        kind: entry.kind,
+        text: entry.text.clone(),
+        priority: entry.priority,
+        inspiration: entry.inspiration,
+        parent_id: None,
+    };
+    insert_entry(tx, &copy, State::Open, Some(&entry))
 }
 
 /// The column and value that identify a place among bullets of its scope.
@@ -1164,27 +1180,6 @@ pub(crate) mod tests {
             .map(|e| e.text)
             .collect();
         assert_eq!(on_collections, vec!["fix the tap"]);
-    }
-
-    #[test]
-    fn calendar_lists_the_months_events() {
-        let mut j = journal();
-        log_day(&mut j, "2026-11-30", "o last month");
-        log_day(&mut j, "2026-12-03", "o dentist\nnot an event");
-        log_day(&mut j, "2026-12-24", "o family dinner");
-        log_day(&mut j, "2027-01-01", "o next month");
-        let cal = j.calendar(d("2026-12-09")).unwrap();
-        let got: Vec<_> = cal
-            .iter()
-            .map(|e| (e.log_date.to_string(), e.text.as_str()))
-            .collect();
-        assert_eq!(
-            got,
-            vec![
-                ("2026-12-03".to_string(), "dentist"),
-                ("2026-12-24".to_string(), "family dinner")
-            ]
-        );
     }
 
     #[test]

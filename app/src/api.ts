@@ -105,7 +105,12 @@ export const api = {
   setMood: (collectionId: string, date: string, level: number | null) =>
     invoke<void>('set_mood', { collectionId, date, level }),
   monthTasks: (date: string) => invoke<Entry[]>('month_tasks', { date }),
-  calendar: (date: string) => invoke<Entry[]>('calendar', { date }),
+  /** The one planned thing of each day of a month that has one. */
+  monthPlans: (date: string) => invoke<Entry[]>('month_plans', { date }),
+  setDayPlan: (id: string) => invoke<void>('set_day_plan', { id }),
+  planDay: (date: string, text: string) => invoke<Entry>('plan_day', { date, text }),
+  moveToDay: (id: string, date: string, today: string) =>
+    invoke<Entry>('move_to_day', { id, date, today }),
   monthDays: (date: string) => invoke<Entry[]>('month_days', { date }),
   search: (query: string) => invoke<Entry[]>('search', { query }),
   openTasksIn: (from: string, to: string) => invoke<Entry[]>('open_tasks_in', { from, to }),

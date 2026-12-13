@@ -10,6 +10,7 @@ mod error;
 mod import;
 mod model;
 mod parse;
+mod plans;
 mod reminders;
 mod settings;
 mod signifiers;

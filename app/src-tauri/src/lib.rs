@@ -130,8 +130,29 @@ fn month_tasks(db: tauri::State<Db>, date: NaiveDate) -> CmdResult<Vec<Entry>> {
 }
 
 #[tauri::command]
-fn calendar(db: tauri::State<Db>, date: NaiveDate) -> CmdResult<Vec<Entry>> {
-    with(&db, |j| j.calendar(date))
+fn month_plans(db: tauri::State<Db>, date: NaiveDate) -> CmdResult<Vec<Entry>> {
+    with(&db, |j| j.month_plans(date))
+}
+
+#[tauri::command]
+fn set_day_plan(db: tauri::State<Db>, id: String) -> CmdResult<()> {
+    with(&db, |j| j.set_day_plan(&id))
+}
+
+#[tauri::command]
+fn plan_day(db: tauri::State<Db>, date: NaiveDate, text: String) -> CmdResult<Entry> {
+    with(&db, |j| j.plan_day(date, &text))
+}
+
+/// `today` comes from the UI, as in [`migrate`].
+#[tauri::command]
+fn move_to_day(
+    db: tauri::State<Db>,
+    id: String,
+    date: NaiveDate,
+    today: NaiveDate,
+) -> CmdResult<Entry> {
+    with(&db, |j| j.move_to_day(&id, date, today))
 }
 
 #[tauri::command]
@@ -339,7 +360,10 @@ pub fn run() {
             set_mood,
             open_tasks_before,
             month_tasks,
-            calendar,
+            month_plans,
+            set_day_plan,
+            plan_day,
+            move_to_day,
             month_days,
             search,
             open_tasks_in,

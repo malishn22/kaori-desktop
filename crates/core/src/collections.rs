@@ -589,6 +589,7 @@ mod tests {
             let conn = Connection::open(&path).unwrap();
             conn.execute_batch(
                 "PRAGMA foreign_keys = OFF;
+                 DROP TABLE day_plans;
                  DROP TABLE mood_marks;
                  CREATE TABLE c7 AS SELECT * FROM collections;
                  DROP TABLE collections;
