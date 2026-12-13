@@ -13,8 +13,8 @@ Three logs and an index, switched from the tab bar:
   of what's left, write down what's on your mind and how you feel).
 - **Monthly** — a calendar with the one thing planned for each day, the month's actions, and
   below them everything logged on the month's days. Tap a day to plan it: type something, move
-  one of the month's open actions onto it, pick which of its bullets the calendar shows, or
-  open the day. With nothing picked, a day shows its first action or experience.
+  one of the month's open actions onto it, pick which of its bullets the calendar shows, take
+  one off again (a moved action goes back to where it came from), or open the day. With nothing picked, a day shows its first action or experience.
 
   On the current month, open actions left on earlier months' lists wait at the top for the
   monthly migration, and **Reflect on <last month>** walks every action left open there through

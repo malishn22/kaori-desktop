@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use chrono::NaiveDate;
 use rusqlite::{Transaction, params};
 
-use crate::db::{Journal, carry, get_entry, log_lines, now};
+use crate::db::{Journal, carry, carry_back, delete_tree, get_entry, log_lines, now};
 use crate::error::{Error, Result};
 use crate::model::{Entry, Kind, Place, Scope, State};
 
@@ -72,6 +72,23 @@ impl Journal {
         choose(&tx, &copy)?;
         tx.commit()?;
         self.get(&copy)
+    }
+
+    /// Take a bullet off its day: one that was moved there goes back to where it came from,
+    /// anything else is deleted (with what is nested under it).
+    pub fn take_off_day(&mut self, id: &str) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        let entry = get_entry(&tx, id)?;
+        if entry.scope != Scope::Day || !stands(&entry) {
+            return Err(Error::Invalid(
+                "only a bullet still standing on a day can be taken off it".into(),
+            ));
+        }
+        if !carry_back(&tx, id)? {
+            delete_tree(&tx, id)?;
+        }
+        tx.commit()?;
+        Ok(())
     }
 }
 
@@ -181,6 +198,75 @@ mod tests {
         let c = j.plan_day(d("2026-12-15"), "c").unwrap();
         j.move_to_day(&c.id, d("2026-12-20"), d(TODAY)).unwrap();
         assert_eq!(plans(&j), vec!["15 call the bank", "20 c"], "carried away");
+    }
+
+    #[test]
+    fn taking_off_a_typed_bullet_deletes_it() {
+        let mut j = journal();
+        log(&mut j, "2026-12-15", "call the bank");
+        let typed = j.plan_day(d("2026-12-15"), "o dentist").unwrap();
+        j.take_off_day(&typed.id).unwrap();
+        assert!(j.get(&typed.id).is_err());
+        assert_eq!(plans(&j), vec!["15 call the bank"]);
+    }
+
+    #[test]
+    fn taking_off_a_moved_bullet_puts_it_back() {
+        let mut j = journal();
+        let item = j
+            .log(Place::month(d(TODAY)), "send report", None)
+            .unwrap()
+            .remove(0);
+        let day = d("2026-12-15");
+        let copy = j.move_to_day(&item.id, day, d(TODAY)).unwrap();
+        j.take_off_day(&copy.id).unwrap();
+        assert_eq!(j.get(&item.id).unwrap().state, State::Open);
+        assert!(j.day(day).unwrap().is_empty());
+
+        // It can move again, and what happened to it on the day goes back with it.
+        let copy = j.move_to_day(&item.id, day, d(TODAY)).unwrap();
+        j.edit_text(&copy.id, "send final report").unwrap();
+        j.set_state(&copy.id, State::Done).unwrap();
+        j.log(
+            Place::day(day),
+            "- attach figures\n  - page 2",
+            Some(&copy.id),
+        )
+        .unwrap();
+        j.take_off_day(&copy.id).unwrap();
+        assert!(j.day(day).unwrap().is_empty());
+        let month: Vec<_> = j
+            .month_tasks(d(TODAY))
+            .unwrap()
+            .into_iter()
+            .map(|e| (e.depth, e.text, e.state))
+            .collect();
+        assert_eq!(
+            month,
+            vec![
+                (0, "send final report".to_string(), State::Done),
+                (1, "attach figures".to_string(), State::Open),
+                (2, "page 2".to_string(), State::Open),
+            ]
+        );
+    }
+
+    #[test]
+    fn taking_off_when_there_is_no_way_back() {
+        let mut j = journal();
+        let first = log(&mut j, "2026-12-10", "call the bank").remove(0);
+        let copy = j.move_to_day(&first.id, d("2026-12-15"), d(TODAY)).unwrap();
+        assert!(j.take_off_day(&first.id).is_err(), "already carried on");
+        j.delete(&first.id).unwrap();
+        j.take_off_day(&copy.id).unwrap();
+        assert!(plans(&j).is_empty(), "its original is gone: just deleted");
+
+        let item = j
+            .log(Place::month(d(TODAY)), "not on a day", None)
+            .unwrap()
+            .remove(0);
+        assert!(j.take_off_day(&item.id).is_err());
+        assert_eq!(j.get(&item.id).unwrap().state, State::Open);
     }
 
     #[test]

@@ -144,6 +144,11 @@ fn plan_day(db: tauri::State<Db>, date: NaiveDate, text: String) -> CmdResult<En
     with(&db, |j| j.plan_day(date, &text))
 }
 
+#[tauri::command]
+fn take_off_day(db: tauri::State<Db>, id: String) -> CmdResult<()> {
+    with(&db, |j| j.take_off_day(&id))
+}
+
 /// `today` comes from the UI, as in [`migrate`].
 #[tauri::command]
 fn move_to_day(
@@ -364,6 +369,7 @@ pub fn run() {
             set_day_plan,
             plan_day,
             move_to_day,
+            take_off_day,
             month_days,
             search,
             open_tasks_in,

@@ -111,6 +111,8 @@ export const api = {
   planDay: (date: string, text: string) => invoke<Entry>('plan_day', { date, text }),
   moveToDay: (id: string, date: string, today: string) =>
     invoke<Entry>('move_to_day', { id, date, today }),
+  /** Back to where it was moved from, or deleted if it was written on the day. */
+  takeOffDay: (id: string) => invoke<void>('take_off_day', { id }),
   monthDays: (date: string) => invoke<Entry[]>('month_days', { date }),
   search: (query: string) => invoke<Entry[]>('search', { query }),
   openTasksIn: (from: string, to: string) => invoke<Entry[]>('open_tasks_in', { from, to }),

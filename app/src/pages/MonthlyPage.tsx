@@ -100,7 +100,7 @@ export function MonthlyPage({
               Reflect on {monthLabel(lastMonth, false)}
             </button>
           )}
-          <div className="grid gap-x-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <div className="grid grid-cols-1 gap-x-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <section>
               <SectionTitle>Calendar</SectionTitle>
               <ol>

@@ -670,17 +670,7 @@ impl Journal {
     pub fn delete(&mut self, id: &str) -> Result<()> {
         self.get(id)?;
         let tx = self.conn.transaction()?;
-        tx.execute(
-            "WITH RECURSIVE subtree(id) AS (
-                 SELECT ?1
-                 UNION ALL
-                 SELECT e.id FROM entries e JOIN subtree s ON e.parent_id = s.id
-                 WHERE e.deleted_at IS NULL
-             )
-             UPDATE entries SET deleted_at = ?2, updated_at = ?2
-             WHERE id IN (SELECT id FROM subtree)",
-            params![id, now()],
-        )?;
+        delete_tree(&tx, id)?;
         tx.commit()?;
         Ok(())
     }
@@ -826,6 +816,59 @@ pub(crate) fn carry(tx: &Transaction, id: &str, target: Place, today: NaiveDate)
         parent_id: None,
     };
     insert_entry(tx, &copy, State::Open, Some(&entry))
+}
+
+/// The body of [`Journal::delete`], in the caller's transaction.
+pub(crate) fn delete_tree(tx: &Transaction, id: &str) -> Result<()> {
+    tx.execute(
+        "WITH RECURSIVE subtree(id) AS (
+             SELECT ?1
+             UNION ALL
+             SELECT e.id FROM entries e JOIN subtree s ON e.parent_id = s.id
+             WHERE e.deleted_at IS NULL
+         )
+         UPDATE entries SET deleted_at = ?2, updated_at = ?2
+         WHERE id IN (SELECT id FROM subtree)",
+        params![id, now()],
+    )?;
+    Ok(())
+}
+
+/// Undo a [`carry`]: put the copy `id` back as its original, with whatever happened to it
+/// since (its text, state and signs, and the bullets nested under it). Returns false, changing
+/// nothing, when there is no carried original left to go back to.
+pub(crate) fn carry_back(tx: &Transaction, id: &str) -> Result<bool> {
+    let copy = get_entry(tx, id)?;
+    let origin = match copy.origin_id.as_deref().map(|o| get_entry(tx, o)) {
+        Some(Ok(o)) if matches!(o.state, State::Migrated | State::Scheduled) => o,
+        None | Some(Ok(_) | Err(Error::NotFound(_))) => return Ok(false),
+        Some(Err(e)) => return Err(e),
+    };
+    let ts = now();
+    tx.execute(
+        "UPDATE entries AS o
+         SET kind = c.kind, text = c.text, state = c.state, priority = c.priority,
+             inspiration = c.inspiration, links = c.links, explore = c.explore, signs = c.signs,
+             thread_id = c.thread_id, updated_at = ?3
+         FROM entries AS c WHERE o.id = ?1 AND c.id = ?2",
+        params![origin.id, id, ts],
+    )?;
+    tx.execute(
+        "WITH RECURSIVE subtree(id) AS (
+             SELECT id FROM entries WHERE parent_id = ?2 AND deleted_at IS NULL
+             UNION ALL
+             SELECT e.id FROM entries e JOIN subtree s ON e.parent_id = s.id
+             WHERE e.deleted_at IS NULL
+         )
+         UPDATE entries
+         SET scope = o.scope, log_date = o.log_date, collection_id = o.collection_id,
+             parent_id = CASE parent_id WHEN ?2 THEN ?1 ELSE parent_id END, updated_at = ?3
+         FROM (SELECT scope, log_date, collection_id FROM entries WHERE id = ?1) AS o
+         WHERE id IN (SELECT id FROM subtree)",
+        params![origin.id, id, ts],
+    )?;
+    delete_tree(tx, id)?;
+    Ok(true)
 }
 
 /// The column and value that identify a place among bullets of its scope.
