@@ -138,8 +138,9 @@ export function Reveal({ className, children }: { className?: string; children: 
   useEffect(() => {
     ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, []);
+  // The sheet runs behind the phone's navigation buttons: stop scrolling clear of them.
   return (
-    <div ref={ref} className={className}>
+    <div ref={ref} className={className} style={{ scrollMarginBottom: 'max(var(--safe-bottom), 12px)' }}>
       {children}
     </div>
   );
