@@ -63,9 +63,13 @@ function Composer({ config, close }: { config: ComposerConfig; close: () => void
   const ref = useRef<HTMLTextAreaElement>(null);
   const { signifiers } = useSignifiers();
 
-  useEffect(() => ref.current?.focus(), []);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
   // A page with different chips (e.g. the index) starts from its own first chip.
-  useEffect(() => setChip(chips[0].id), [chips]);
+  useEffect(() => {
+    setChip(chips[0].id);
+  }, [chips]);
 
   async function send() {
     if (!text.trim()) return;

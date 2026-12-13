@@ -133,7 +133,11 @@ export function MenuItem({
  * a phone's sheet it doesn't open below the fold. */
 export function Reveal({ className, children }: { className?: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), []);
+  // Braces matter: since Chromium 150 scrollIntoView returns a Promise (the DOM types still say
+  // void), and React would call whatever an effect returns as its cleanup when the menu closes.
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, []);
   return (
     <div ref={ref} className={className}>
       {children}

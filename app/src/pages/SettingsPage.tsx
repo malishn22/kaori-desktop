@@ -23,7 +23,9 @@ export function SettingsPage({ back }: { back: () => void }) {
     void phoneNotificationsAllowed().then(setAllowed);
   }, []);
 
-  useEffect(() => setName(settings?.name ?? ''), [settings?.name]);
+  useEffect(() => {
+    setName(settings?.name ?? '');
+  }, [settings?.name]);
 
   async function attempt(change: () => Promise<unknown>) {
     try {
