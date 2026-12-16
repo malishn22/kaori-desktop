@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { requestDictationAuth, startDictation, stopDictation } from '../native/dictation';
 
+// The native side is macOS-only (src-tauri/src/dictation/mod.rs).
+const IS_AVAILABLE = navigator.userAgent.includes('Mac');
+
 type DictationEvent = { transcript: string; isFinal: boolean; isError: boolean };
 
 type Options = {
@@ -64,5 +67,5 @@ export function useDictation({ onTranscript }: Options) {
     stopDictation();
   }
 
-  return { isListening, isAvailable: true, start, stop };
+  return { isListening, isAvailable: IS_AVAILABLE, start, stop };
 }

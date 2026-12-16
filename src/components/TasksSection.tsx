@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { Task } from 'kaori-core';
 import type { useTasks } from '../hooks/useTasks';
 import type { useFolders } from '../hooks/useFolders';
 import { TaskList } from './tasks/TaskList';
@@ -6,11 +7,18 @@ import { TaskDetail } from './tasks/TaskDetail';
 
 type View = { screen: 'list' } | { screen: 'detail'; taskId: string | null };
 
-type Props = ReturnType<typeof useTasks> & { folders: ReturnType<typeof useFolders>['folders'] };
+type Props = ReturnType<typeof useTasks> & {
+  folders: ReturnType<typeof useFolders>['folders'];
+  /** Open this action straight away, e.g. the one a note was just turned into. */
+  openId: string | null;
+  onConvert: (task: Task) => void | Promise<void>;
+};
 
 export function TasksSection({
   tasks,
   folders,
+  openId,
+  onConvert,
   addTask,
   updateTask,
   toggleTask,
@@ -18,7 +26,7 @@ export function TasksSection({
   pinTask,
   archiveTask,
 }: Props) {
-  const [view, setView] = useState<View>({ screen: 'list' });
+  const [view, setView] = useState<View>(openId ? { screen: 'detail', taskId: openId } : { screen: 'list' });
 
   if (view.screen === 'detail') {
     const task = view.taskId ? (tasks.find((t) => t.id === view.taskId) ?? null) : null;
@@ -44,6 +52,7 @@ export function TasksSection({
         }}
         onPin={pinTask}
         onArchive={archiveTask}
+        onConvert={onConvert}
       />
     );
   }

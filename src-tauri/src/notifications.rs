@@ -1,18 +1,18 @@
-// Real scheduled notifications, macOS only — see the plan's Phase 4a for why this
-// exists instead of @tauri-apps/plugin-notification (its `schedule` option is silently
-// dropped on desktop). One generic command pair for both Task and Routine reminders:
-// the OS-level primitive is the same "fire once N seconds from now" for both — the
-// task-vs-routine semantics (single due date vs. per-weekday next-occurrence) live
-// entirely in TS (kaori-desktop/src/native/notifications.ts), matching the existing
-// convention that Rust owns SQL/native glue and kaori-core/TS owns domain logic.
+// Scheduled reminders. One generic command set for both Task and Routine reminders: the
+// primitive is the same "fire once N seconds from now", and what that means for a due date or
+// a weekday lives in TS (src/native/notifications.ts).
 //
-// Non-macOS builds get an inert stub so Windows/Linux compile cleanly later without any
-// frontend branching, per the project's stated cross-platform ambition.
+// macOS hands the reminder to the system, so it fires even when Kaori is closed
+// (@tauri-apps/plugin-notification can't: its `schedule` option is silently dropped on
+// desktop). Windows and Linux have no such hand-off here: Kaori keeps the list and watches the
+// clock itself, so reminders only fire while it is open.
 
 #[cfg(target_os = "macos")]
 mod imp {
     use mac_usernotifications::{Error, Notification};
     use std::time::Duration;
+
+    pub fn start(_app: tauri::AppHandle) {}
 
     pub async fn schedule(id: String, title: String, body: String, delay_secs: f64) -> Result<(), String> {
         if delay_secs <= 0.0 {
@@ -49,19 +49,60 @@ mod imp {
 
 #[cfg(not(target_os = "macos"))]
 mod imp {
-    pub async fn schedule(_id: String, _title: String, _body: String, _delay_secs: f64) -> Result<(), String> {
+    use std::collections::HashMap;
+    use std::sync::{LazyLock, Mutex, MutexGuard};
+    use std::time::{Duration, SystemTime};
+    use tauri_plugin_notification::NotificationExt;
+
+    struct Pending {
+        at: SystemTime,
+        title: String,
+        body: String,
+    }
+
+    static PENDING: LazyLock<Mutex<HashMap<String, Pending>>> = LazyLock::new(Default::default);
+
+    fn pending() -> MutexGuard<'static, HashMap<String, Pending>> {
+        PENDING.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    // Compares against the wall clock every second rather than sleeping until the reminder:
+    // a long sleep stops counting while the PC is asleep and would fire late.
+    pub fn start(app: tauri::AppHandle) {
+        std::thread::spawn(move || loop {
+            std::thread::sleep(Duration::from_secs(1));
+            let now = SystemTime::now();
+            let due: Vec<Pending> = pending().extract_if(|_, p| p.at <= now).map(|(_, p)| p).collect();
+            for p in due {
+                if let Err(e) = app.notification().builder().title(p.title).body(p.body).show() {
+                    eprintln!("could not show a reminder: {e}");
+                }
+            }
+        });
+    }
+
+    pub async fn schedule(id: String, title: String, body: String, delay_secs: f64) -> Result<(), String> {
+        let delay = Duration::try_from_secs_f64(delay_secs).map_err(|e| e.to_string())?;
+        let at = SystemTime::now().checked_add(delay).ok_or("reminder is too far ahead")?;
+        pending().insert(id, Pending { at, title, body });
         Ok(())
     }
-    pub async fn cancel(_id: String) -> Result<(), String> {
+
+    pub async fn cancel(id: String) -> Result<(), String> {
+        pending().remove(&id);
         Ok(())
     }
+
     pub async fn request_auth() -> Result<bool, String> {
-        Ok(false)
+        Ok(true) // Windows asks for nothing; its own notification settings decide
     }
+
     pub async fn pending_ids() -> Vec<String> {
-        Vec::new()
+        pending().keys().cloned().collect()
     }
 }
+
+pub use imp::start;
 
 #[tauri::command]
 pub async fn schedule_reminder(id: String, title: String, body: String, delay_secs: f64) -> Result<(), String> {

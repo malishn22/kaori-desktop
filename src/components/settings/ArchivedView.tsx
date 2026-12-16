@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
-import type { Note, Task, Routine, Folder } from 'kaori-core';
+import type { EntryKind, Note, Task, Routine, Folder } from 'kaori-core';
+import { KindSymbol } from '../KindSymbol';
 import { PreviewText } from '../PreviewText';
 import { Underline } from '../Underline';
 import { ChevronIcon } from '../../assets/icons';
@@ -16,7 +17,7 @@ type Props = {
   onBack: () => void;
 };
 
-const PAGES = ['notes', 'tasks', 'routines', 'folders'] as const;
+const PAGES = ['notes', 'actions', 'routines', 'folders'] as const;
 
 // Ports kaori-app's app/archived.tsx: restore-only (no permanent delete, matches mobile
 // exactly), one category per page via a real horizontally-swiped/scrolled carousel (CSS
@@ -99,7 +100,7 @@ export function ArchivedView({
         <ArchivedPage>
           <ArchivedGroup label="notes" empty="no archived notes">
             {archivedNotes.map((n) => (
-              <ArchivedRow key={n.id} onRestore={() => onRestoreNote(n.id)}>
+              <ArchivedRow key={n.id} kind={n.kind ?? 'note'} onRestore={() => onRestoreNote(n.id)}>
                 {n.text.trim() ? (
                   <PreviewText text={n.text} links={n.links} maxLines={1} className="text-sm text-ink" />
                 ) : (
@@ -111,10 +112,10 @@ export function ArchivedView({
         </ArchivedPage>
 
         <ArchivedPage>
-          <ArchivedGroup label="tasks" empty="no archived tasks">
+          <ArchivedGroup label="actions" empty="no archived actions">
             {archivedTasks.map((t) => (
-              <ArchivedRow key={t.id} onRestore={() => onRestoreTask(t.id)}>
-                <p className="text-sm text-ink">{t.title || 'untitled task'}</p>
+              <ArchivedRow key={t.id} kind="action" onRestore={() => onRestoreTask(t.id)}>
+                <p className="text-sm text-ink">{t.title || 'untitled action'}</p>
               </ArchivedRow>
             ))}
           </ArchivedGroup>
@@ -169,9 +170,18 @@ function ArchivedGroup({ label, empty, children }: { label: string; empty: strin
   );
 }
 
-function ArchivedRow({ children, onRestore }: { children: ReactNode; onRestore: () => void }) {
+function ArchivedRow({
+  kind,
+  children,
+  onRestore,
+}: {
+  kind?: EntryKind;
+  children: ReactNode;
+  onRestore: () => void;
+}) {
   return (
     <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+      {kind && <KindSymbol kind={kind} />}
       <div className="min-w-0 flex-1">{children}</div>
       <button type="button" onClick={onRestore} className="shrink-0 text-xs text-ink3 hover:text-ink">
         restore

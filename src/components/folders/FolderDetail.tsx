@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Folder, Note, Task } from 'kaori-core';
 import { FolderColorPicker } from './FolderColorPicker';
+import { KindSymbol } from '../KindSymbol';
 import { PreviewText } from '../PreviewText';
 import { DetailMenu } from '../DetailMenu';
 import { BarButton } from '../BarButton';
@@ -103,7 +104,8 @@ export function FolderDetail({
                 <p className="mb-2 text-xs uppercase tracking-wide text-ink4">notes</p>
                 <ul className="divide-y divide-line rounded-lg border border-line">
                   {scopedNotes.map((n) => (
-                    <li key={n.id} className="px-3 py-2">
+                    <li key={n.id} className="flex items-center gap-2.5 px-3 py-2">
+                      <KindSymbol kind={n.kind ?? 'note'} />
                       <PreviewText text={n.text} links={n.links} maxLines={1} className="text-sm text-ink" />
                     </li>
                   ))}
@@ -112,10 +114,11 @@ export function FolderDetail({
             )}
             {scopedTasks.length > 0 && (
               <div className="mt-6">
-                <p className="mb-2 text-xs uppercase tracking-wide text-ink4">tasks</p>
+                <p className="mb-2 text-xs uppercase tracking-wide text-ink4">actions</p>
                 <ul className="divide-y divide-line rounded-lg border border-line">
                   {scopedTasks.map((t) => (
-                    <li key={t.id} className="px-3 py-2">
+                    <li key={t.id} className="flex items-center gap-2.5 px-3 py-2">
+                      <KindSymbol kind="action" />
                       <PreviewText text={t.title} links={t.links} maxLines={1} className="text-sm text-ink" />
                     </li>
                   ))}

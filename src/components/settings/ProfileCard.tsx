@@ -75,7 +75,7 @@ export function ProfileCard({ profile, updateName, stats }: Props) {
 
       <div className="relative mt-4 grid grid-cols-5 gap-2 text-center">
         <StatTile label="notes" value={stats.notes} />
-        <StatTile label="tasks" value={stats.tasks} />
+        <StatTile label="actions" value={stats.tasks} />
         <StatTile label="routines" value={stats.routines} />
         <StatTile label="folders" value={stats.folders} />
         <StatTile label="days active" value={stats.daysActive} />

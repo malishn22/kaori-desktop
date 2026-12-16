@@ -1,31 +1,48 @@
 import { useState } from 'react';
+import type { Folder, Note } from 'kaori-core';
 import type { useNotes } from '../hooks/useNotes';
 import { NoteList } from './NoteList';
 import { NoteDetail } from './NoteDetail';
 
 type View = { screen: 'list' } | { screen: 'detail'; noteId: string | null };
 
-type Props = ReturnType<typeof useNotes>;
+type Props = ReturnType<typeof useNotes> & {
+  folders: Folder[];
+  /** Open this note straight away, e.g. the one an action was just turned into. */
+  openId: string | null;
+  onConvert: (note: Note) => void | Promise<void>;
+};
 
 // Notes' hook is owned by App.tsx (not here) so useFolders' cascade actions can trigger
 // this same state to refresh — see App.tsx.
-export function NotesSection({ notes, addNote, updateNote, deleteNote, pinNote, archiveNote }: Props) {
-  const [view, setView] = useState<View>({ screen: 'list' });
+export function NotesSection({
+  notes,
+  folders,
+  openId,
+  onConvert,
+  addNote,
+  updateNote,
+  deleteNote,
+  pinNote,
+  archiveNote,
+}: Props) {
+  const [view, setView] = useState<View>(openId ? { screen: 'detail', noteId: openId } : { screen: 'list' });
 
   if (view.screen === 'detail') {
     const note = view.noteId ? (notes.find((n) => n.id === view.noteId) ?? null) : null;
     return (
       <NoteDetail
         note={note}
+        folders={folders}
         onBack={() => setView({ screen: 'list' })}
-        onCreate={async (text) => {
-          await addNote(text);
+        onCreate={async (text, folderId, kind) => {
+          await addNote(text, folderId, kind);
           setView({ screen: 'list' });
         }}
-        onSave={async (id, text) => {
+        onSave={async (id, patch) => {
           // Intentionally doesn't navigate — NoteDetail switches itself back to view
-          // mode locally, showing the freshly-saved text read-only.
-          await updateNote(id, { text });
+          // mode locally, showing the freshly-saved note read-only.
+          await updateNote(id, patch);
         }}
         onDelete={async (id) => {
           await deleteNote(id);
@@ -33,6 +50,7 @@ export function NotesSection({ notes, addNote, updateNote, deleteNote, pinNote, 
         }}
         onPin={pinNote}
         onArchive={archiveNote}
+        onConvert={onConvert}
       />
     );
   }
@@ -40,6 +58,7 @@ export function NotesSection({ notes, addNote, updateNote, deleteNote, pinNote, 
   return (
     <NoteList
       notes={notes}
+      folders={folders}
       onSelect={(id) => setView({ screen: 'detail', noteId: id })}
       onNew={() => setView({ screen: 'detail', noteId: null })}
       onPin={pinNote}

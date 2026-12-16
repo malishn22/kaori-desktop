@@ -1,5 +1,5 @@
 import Database from '@tauri-apps/plugin-sql';
-import type { Note, StorageAdapter } from 'kaori-core';
+import type { Note, NoteKind, StorageAdapter } from 'kaori-core';
 
 // The Rust side (src-tauri/src/lib.rs) registers a migration that creates this exact
 // `notes` table against the same "sqlite:kaori.db" path on app startup.
@@ -27,6 +27,7 @@ type NoteRow = {
   pinned: number;
   links: string;
   archived: number | null;
+  kind: NoteKind | null;
 };
 
 function rowToNote(row: NoteRow): Note {
@@ -41,6 +42,7 @@ function rowToNote(row: NoteRow): Note {
     pinned: !!row.pinned,
     links: JSON.parse(row.links) as Record<string, string>,
     archived: row.archived ? !!row.archived : undefined,
+    kind: row.kind ?? undefined,
   };
 }
 
@@ -60,8 +62,8 @@ export const sqliteNoteAdapter: StorageAdapter<Note> = {
   async create(note) {
     const db = await getDb();
     await db.execute(
-      `INSERT INTO notes (id, folder, text, time, date, created_at, tags, pinned, links, archived)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      `INSERT INTO notes (id, folder, text, time, date, created_at, tags, pinned, links, archived, kind)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
         note.id,
         note.folder,
@@ -73,6 +75,7 @@ export const sqliteNoteAdapter: StorageAdapter<Note> = {
         note.pinned ? 1 : 0,
         JSON.stringify(note.links),
         note.archived ? 1 : 0,
+        note.kind ?? null,
       ],
     );
   },
@@ -102,6 +105,10 @@ export const sqliteNoteAdapter: StorageAdapter<Note> = {
     if (patch.archived !== undefined) {
       sets.push(`archived = $${i++}`);
       values.push(patch.archived ? 1 : 0);
+    }
+    if (patch.kind !== undefined) {
+      sets.push(`kind = $${i++}`);
+      values.push(patch.kind);
     }
 
     if (sets.length === 0) return;

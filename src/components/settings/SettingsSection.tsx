@@ -4,7 +4,6 @@ import { TONE_OPTIONS, ACCENT_OPTIONS, getColors } from 'kaori-core';
 import { getVersion } from '@tauri-apps/api/app';
 import type { useSettings } from '../../hooks/useSettings';
 import type { useProfile } from '../../hooks/useProfile';
-import { cancelAll, rescheduleAll, requestNotificationAuth } from '../../native/notifications';
 import { exportData } from '../../native/export';
 import { OptionPicker } from './OptionPicker';
 import { ToggleSwitch } from './ToggleSwitch';
@@ -64,16 +63,6 @@ export function SettingsSection({
   useEffect(() => {
     getVersion().then(setVersion);
   }, []);
-
-  async function handleNotificationsToggle(enabled: boolean) {
-    await updateSettings({ notificationsEnabled: enabled });
-    if (!enabled) {
-      await cancelAll(tasks, routines);
-    } else {
-      const granted = await requestNotificationAuth();
-      if (granted) await rescheduleAll(tasks, routines);
-    }
-  }
 
   async function handleExport() {
     await exportData({ folders, notes, tasks, routines, profile });
@@ -148,12 +137,12 @@ export function SettingsSection({
           <Row label="reminders">
             <ToggleSwitch
               value={settings.notificationsEnabled}
-              onChange={handleNotificationsToggle}
+              onChange={(notificationsEnabled) => updateSettings({ notificationsEnabled })}
               label="reminders"
             />
           </Row>
           <Row label="remind me">
-            <span className="text-sm text-ink4">set per task</span>
+            <span className="text-sm text-ink4">set per action</span>
           </Row>
         </div>
       </section>

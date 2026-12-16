@@ -1,4 +1,5 @@
 import type { Task, Folder } from 'kaori-core';
+import { KindSymbol } from '../KindSymbol';
 import { PreviewText } from '../PreviewText';
 import { Underline } from '../Underline';
 import { BarButton } from '../BarButton';
@@ -28,7 +29,7 @@ export function TaskList({ tasks, folders, onSelect, onNew, onPin }: Props) {
   return (
     <div className="flex h-full flex-col bg-bg text-ink">
       <header className="border-b border-line px-6 py-4">
-        <h1 className="text-lg font-kalam font-bold">tasks</h1>
+        <h1 className="text-lg font-kalam font-bold">actions</h1>
         <Underline width={40} className="mt-1 text-amber" />
       </header>
 
@@ -42,7 +43,7 @@ export function TaskList({ tasks, folders, onSelect, onNew, onPin }: Props) {
             )}
             {unpinned.length > 0 && (
               <TaskSection
-                title={pinned.length > 0 ? 'tasks' : undefined}
+                title={pinned.length > 0 ? 'actions' : undefined}
                 tasks={unpinned}
                 onSelect={onSelect}
                 onPin={onPin}
@@ -54,7 +55,7 @@ export function TaskList({ tasks, folders, onSelect, onNew, onPin }: Props) {
       </div>
 
       <div className="flex items-center justify-end border-t border-line px-6 py-4">
-        <BarButton onClick={onNew} icon={<PlusIcon size={22} />} label="new task" />
+        <BarButton onClick={onNew} icon={<PlusIcon size={22} />} label="new action" />
       </div>
     </div>
   );
@@ -89,6 +90,7 @@ function TaskSection({
               style={{ transform: `rotate(${CARD_TILTS[i % CARD_TILTS.length]}deg)` }}
               className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-6 pr-2 text-left"
             >
+              <KindSymbol kind="action" />
               {task.folder && (
                 <span
                   className="size-2 shrink-0 rounded-full"
@@ -99,7 +101,7 @@ function TaskSection({
                 {task.title.trim() ? (
                   <PreviewText text={task.title} links={task.links} maxLines={1} className="text-sm text-ink" />
                 ) : (
-                  <p className="text-sm text-ink4">untitled task</p>
+                  <p className="text-sm text-ink4">untitled action</p>
                 )}
                 {task.dueDate && (
                   <p className="mt-1 text-xs text-ink4">

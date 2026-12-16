@@ -1,22 +1,38 @@
-# Tauri + React + Typescript
+# kaori-desktop
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+Kaori for Windows and Mac: notes, experiences, moods, actions, routines and folders. Tauri 2 + React,
+with the data in a local SQLite file. It shares its types and logic with the phone app through
+[kaori-core](../kaori-core), which must sit next to this folder.
 
-## Recommended IDE Setup
-
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
-
-## Docs
-
-kaori-desktop shares its reference docs and roadmap with kaori-app — see
-[../kaori-app/docs/](../kaori-app/docs/). Most relevant here:
-
-- [roadmap.md](../kaori-app/docs/roadmap.md) — planned work: cloud sync.
+There is no sync yet: each computer keeps its own data.
 
 ## Scripts
 
-- `npm run dev:mac` — Tauri dev window plus a `kaori-core` watcher. Without the
-  watcher, edits to kaori-core appear to do nothing: this package resolves core's
-  `dist/`, so Vite hot-reloads stale JavaScript.
-- `npm run bundle:mac` — release `.app` + `.dmg`. Add `-- --universal` to also
-  cover Intel Macs.
+| Command | What it does |
+| --- | --- |
+| `npm run dev:windows` / `npm run dev:mac` | App window with live reload, plus a `kaori-core` watcher |
+| `npm run bundle:windows` | Windows installer, in `src-tauri/target/release/bundle/nsis/` |
+| `npm run bundle:mac` | `.app` + `.dmg`. Add `-- --universal` to also cover Intel Macs |
+
+The watcher matters: the app loads kaori-core's built `dist/`, so without it, edits to core appear to
+do nothing.
+
+**Dev runs use your real data.** To try something on separate data, pass another identifier in a
+config file: `npm run dev:windows -- --config test.json`, with `{"identifier":"com.kaori.desktop.test"}` in it.
+
+## Windows and Mac differences
+
+| | Mac | Windows |
+| --- | --- | --- |
+| Reminders | Handed to the system; fire even when Kaori is closed | Fire only while Kaori is open |
+| Dictation | Yes | No, the microphone button is hidden |
+| Menu bar | Yes | None |
+
+## Good to know
+
+- A `Task` is called an **action** everywhere the user can see it; code and tables keep `task`.
+  Experiences and moods are `Note`s with a `kind`.
+- Database migrations in `src-tauri/src/lib.rs` are add-only. Never edit or remove a shipped one, or
+  existing databases won't open.
+- Reminders follow the data through one effect, `src/hooks/useReminders.ts`. Nothing else schedules any.
+- Planned work: [../kaori-app/docs/roadmap.md](../kaori-app/docs/roadmap.md).

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Task, Folder } from 'kaori-core';
-import { toggleCheckboxLine } from 'kaori-core';
+import { KIND_COLORS, toggleCheckboxLine } from 'kaori-core';
+import { FolderSelect } from '../FolderSelect';
+import { KindSymbol } from '../KindSymbol';
 import { NoteEditor, type NoteEditorHandle } from '../NoteEditor';
 import { FormatToolbar } from '../FormatToolbar';
 import { FormattedView } from '../FormattedView';
@@ -10,7 +12,6 @@ import { DetailMenu } from '../DetailMenu';
 import { BarButton } from '../BarButton';
 import { ChevronIcon, EditIcon, CheckIcon } from '../../assets/icons';
 import { useDictation } from '../../hooks/useDictation';
-import { cancelTaskReminder } from '../../native/notifications';
 
 type Props = {
   task: Task | null; // null = creating a new task
@@ -30,6 +31,7 @@ type Props = {
   onDelete: (id: string) => void | Promise<void>;
   onPin: (id: string, pinned: boolean) => void | Promise<void>;
   onArchive: (id: string, archived: boolean) => void | Promise<void>;
+  onConvert: (task: Task) => void | Promise<void>;
 };
 
 // Same view/edit shell as NoteDetail; title editing reuses NoteEditor/FormatToolbar/
@@ -45,6 +47,7 @@ export function TaskDetail({
   onDelete,
   onPin,
   onArchive,
+  onConvert,
 }: Props) {
   const isNew = task === null;
   const [mode, setMode] = useState<'view' | 'edit'>(isNew ? 'edit' : 'view');
@@ -151,9 +154,10 @@ export function TaskDetail({
                 items={[
                   { label: task.pinned ? 'unpin' : 'pin', onClick: () => onPin(task.id, !task.pinned) },
                   ...(task.reminderAt
-                    ? [{ label: 'mute reminder', onClick: () => cancelTaskReminder(task.id) }]
+                    ? [{ label: 'mute reminder', onClick: () => onSave(task.id, { reminderAt: null }) }]
                     : []),
                   { label: task.archived ? 'unarchive' : 'archive', onClick: () => onArchive(task.id, !task.archived) },
+                  { label: 'convert to note', onClick: () => onConvert(task) },
                   { label: 'delete', confirmLabel: 'tap again to confirm', onClick: () => onDelete(task.id) },
                 ]}
               />
@@ -164,6 +168,10 @@ export function TaskDetail({
 
       {mode === 'view' && !isNew ? (
         <div className="flex-1 overflow-y-auto px-6 py-5">
+          <div className="mb-3 flex items-center gap-2 text-[13px]">
+            <KindSymbol kind="action" />
+            <span style={{ color: KIND_COLORS.action }}>action</span>
+          </div>
           {task.done && (
             <p
               className="mb-3 inline-block rounded-lg px-2.5 py-1 text-xs text-amber"
@@ -199,7 +207,7 @@ export function TaskDetail({
             ref={editorRef}
             draft={draftTitle}
             onDraftChange={setDraftTitle}
-            placeholder="task title…"
+            placeholder="what needs doing…"
             autoFocus
           />
         </>
@@ -214,25 +222,13 @@ export function TaskDetail({
             onStrikethrough={() => editorRef.current?.wrapStrikethrough()}
             isListening={dictation.isListening}
             onMicToggle={handleMicToggle}
+            isMicAvailable={dictation.isAvailable}
           />
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-4">
             <div className="flex flex-wrap items-center gap-3">
               <DueDatePicker value={draftDueDate} onChange={setDraftDueDate} />
               {draftDueDate && <ReminderTimePicker value={draftReminderTime} onChange={setDraftReminderTime} />}
-              {folders.length > 0 && (
-                <select
-                  value={draftFolderId ?? ''}
-                  onChange={(e) => setDraftFolderId(e.target.value || null)}
-                  className="rounded-lg border border-line2 bg-transparent px-3 py-1.5 text-sm text-ink"
-                >
-                  <option value="">no folder</option>
-                  {folders.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name}
-                    </option>
-                  ))}
-                </select>
-              )}
+              <FolderSelect folders={folders} value={draftFolderId} onChange={setDraftFolderId} />
             </div>
             <BarButton onClick={handleSave} icon={<CheckIcon size={22} />} disabled={!draftTitle.trim()} label="save" />
           </div>

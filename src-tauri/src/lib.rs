@@ -1,3 +1,4 @@
+#[cfg(target_os = "macos")]
 use tauri::menu::{MenuBuilder, SubmenuBuilder};
 use tauri_plugin_sql::{Migration, MigrationKind};
 
@@ -117,9 +118,52 @@ const CREATE_CANVAS_FILES_TABLE: &str = "
     );
 ";
 
+// What a note records: 'note', 'experience' or 'mood'. NULL on notes from before kinds
+// existed, which read as plain notes.
+const ADD_NOTE_KIND: &str = "ALTER TABLE notes ADD COLUMN kind TEXT;";
+
 mod dictation;
 mod export;
 mod notifications;
+
+// The macOS menu bar: App/Edit/Window. Other systems would draw it inside the window, where it
+// only repeats what the window and its shortcuts already do.
+#[cfg(target_os = "macos")]
+fn set_app_menu(app: &tauri::App) -> tauri::Result<()> {
+    let app_menu = SubmenuBuilder::new(app, "Kaori")
+        .about(None)
+        .separator()
+        .services()
+        .separator()
+        .hide()
+        .hide_others()
+        .show_all()
+        .separator()
+        .quit()
+        .build()?;
+
+    let edit_menu = SubmenuBuilder::new(app, "Edit")
+        .undo()
+        .redo()
+        .separator()
+        .cut()
+        .copy()
+        .paste()
+        .select_all()
+        .build()?;
+
+    let window_menu = SubmenuBuilder::new(app, "Window")
+        .minimize()
+        .close_window()
+        .build()?;
+
+    let menu = MenuBuilder::new(app)
+        .items(&[&app_menu, &edit_menu, &window_menu])
+        .build()?;
+
+    app.set_menu(menu)?;
+    Ok(())
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -162,9 +206,19 @@ pub fn run() {
             sql: CREATE_CANVAS_FILES_TABLE,
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 7,
+            description: "add_note_kind",
+            sql: ADD_NOTE_KIND,
+            kind: MigrationKind::Up,
+        },
     ];
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.plugin(tauri_plugin_notification::init());
+
+    builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(
@@ -184,40 +238,9 @@ pub fn run() {
             export::write_export_file
         ])
         .setup(|app| {
-            // Basic native menu bar: App/Edit/Window. Kept minimal for this v1 —
-            // no custom File items, no auto-updater/tray, that's later polish.
-            let app_menu = SubmenuBuilder::new(app, "Kaori")
-                .about(None)
-                .separator()
-                .services()
-                .separator()
-                .hide()
-                .hide_others()
-                .show_all()
-                .separator()
-                .quit()
-                .build()?;
-
-            let edit_menu = SubmenuBuilder::new(app, "Edit")
-                .undo()
-                .redo()
-                .separator()
-                .cut()
-                .copy()
-                .paste()
-                .select_all()
-                .build()?;
-
-            let window_menu = SubmenuBuilder::new(app, "Window")
-                .minimize()
-                .close_window()
-                .build()?;
-
-            let menu = MenuBuilder::new(app)
-                .items(&[&app_menu, &edit_menu, &window_menu])
-                .build()?;
-
-            app.set_menu(menu)?;
+            notifications::start(app.handle().clone());
+            #[cfg(target_os = "macos")]
+            set_app_menu(app)?;
             Ok(())
         })
         .run(tauri::generate_context!())

@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MoreIcon } from '../assets/icons';
 
 type MenuItem = {
   label: string;
-  onClick: () => void;
+  onClick?: () => void;
+  // Shown under the row when it is clicked, instead of firing onClick. `close` shuts the menu.
+  expand?: (close: () => void) => ReactNode;
   // Rows without this fire immediately. Rows with it require a second click: the first
   // click swaps the row's own label to this string and turns it destructive-colored
   // (mirrors kaori-app's MenuRow "tap again to confirm" pattern instead of a native
@@ -24,11 +26,13 @@ type Props = {
 export function DetailMenu({ items }: Props) {
   const [open, setOpen] = useState(false);
   const [confirmingIndex, setConfirmingIndex] = useState<number | null>(null);
+  const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   function close() {
     setOpen(false);
     setConfirmingIndex(null);
+    setExpandedIndex(null);
   }
 
   useEffect(() => {
@@ -42,11 +46,15 @@ export function DetailMenu({ items }: Props) {
   }, [open]);
 
   function handleItemClick(item: MenuItem, index: number) {
+    if (item.expand) {
+      setExpandedIndex(expandedIndex === index ? null : index);
+      return;
+    }
     if (item.confirmLabel && confirmingIndex !== index) {
       setConfirmingIndex(index);
       return;
     }
-    item.onClick();
+    item.onClick?.();
     close();
   }
 
@@ -62,21 +70,23 @@ export function DetailMenu({ items }: Props) {
       </button>
 
       {open && (
-        <div className="absolute top-full right-0 z-10 mt-2 w-56 divide-y divide-line overflow-hidden rounded-2xl border border-line2 bg-paper shadow-popup">
+        <div className="absolute top-full right-0 z-10 mt-2 w-64 divide-y divide-line overflow-hidden rounded-2xl border border-line2 bg-paper shadow-popup">
           {items.map((item, i) => {
             const confirming = confirmingIndex === i;
             return (
-              <button
-                key={item.label}
-                type="button"
-                onClick={() => handleItemClick(item, i)}
-                className="block w-full px-4 py-3 text-left text-sm transition-colors hover:bg-paper2 active:opacity-70"
-                style={confirming ? { color: '#c97060' } : undefined}
-              >
-                <span className={confirming ? '' : 'text-ink2'}>
-                  {confirming ? item.confirmLabel : item.label}
-                </span>
-              </button>
+              <div key={item.label}>
+                <button
+                  type="button"
+                  onClick={() => handleItemClick(item, i)}
+                  className="block w-full px-4 py-3 text-left text-sm transition-colors hover:bg-paper2 active:opacity-70"
+                  style={confirming ? { color: '#c97060' } : undefined}
+                >
+                  <span className={confirming ? '' : 'text-ink2'}>
+                    {confirming ? item.confirmLabel : item.label}
+                  </span>
+                </button>
+                {item.expand && expandedIndex === i && <div className="px-4 pb-3">{item.expand(close)}</div>}
+              </div>
             );
           })}
         </div>

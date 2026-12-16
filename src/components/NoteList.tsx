@@ -1,4 +1,5 @@
-import type { Note } from 'kaori-core';
+import type { Folder, Note } from 'kaori-core';
+import { KindSymbol } from './KindSymbol';
 import { PreviewText } from './PreviewText';
 import { Underline } from './Underline';
 import { BarButton } from './BarButton';
@@ -8,12 +9,13 @@ import { CARD_TILTS } from '../constants/cardTilts';
 
 type Props = {
   notes: Note[];
+  folders: Folder[];
   onSelect: (id: string) => void;
   onNew: () => void;
   onPin: (id: string, pinned: boolean) => void;
 };
 
-export function NoteList({ notes, onSelect, onNew, onPin }: Props) {
+export function NoteList({ notes, folders, onSelect, onNew, onPin }: Props) {
   // sqliteNoteAdapter.list() now returns archived notes too (needed by the archived-
   // items browser in settings) — filter them out of the normal list view here, same
   // pattern TaskList.tsx/RoutineList.tsx already use.
@@ -34,12 +36,19 @@ export function NoteList({ notes, onSelect, onNew, onPin }: Props) {
         ) : (
           <>
             {pinned.length > 0 && (
-              <NoteSection title="pinned" notes={pinned} onSelect={onSelect} onPin={onPin} />
+              <NoteSection
+                title="pinned"
+                notes={pinned}
+                folders={folders}
+                onSelect={onSelect}
+                onPin={onPin}
+              />
             )}
             {unpinned.length > 0 && (
               <NoteSection
                 title={pinned.length > 0 ? 'notes' : undefined}
                 notes={unpinned}
+                folders={folders}
                 onSelect={onSelect}
                 onPin={onPin}
               />
@@ -58,11 +67,13 @@ export function NoteList({ notes, onSelect, onNew, onPin }: Props) {
 function NoteSection({
   title,
   notes,
+  folders,
   onSelect,
   onPin,
 }: {
   title?: string;
   notes: Note[];
+  folders: Folder[];
   onSelect: (id: string) => void;
   onPin: (id: string, pinned: boolean) => void;
 }) {
@@ -75,33 +86,51 @@ function NoteSection({
         </div>
       )}
       <ul className="divide-y divide-line">
-        {notes.map((note, i) => (
-          <li key={note.id} className="flex items-center hover:bg-paper">
-            <button
-              onClick={() => onSelect(note.id)}
-              style={{ transform: `rotate(${CARD_TILTS[i % CARD_TILTS.length]}deg)` }}
-              className="min-w-0 flex-1 py-3 pl-6 pr-2 text-left"
-            >
-              {note.text.trim() ? (
-                <PreviewText text={note.text} links={note.links} className="text-sm text-ink" />
-              ) : (
-                <p className="text-sm text-ink4">empty note</p>
-              )}
-              <p className="mt-1 text-xs text-ink4">
-                {note.date} · {note.time}
-              </p>
-            </button>
-            <button
-              onClick={() => onPin(note.id, !note.pinned)}
-              aria-label={note.pinned ? 'unpin' : 'pin'}
-              className={`flex shrink-0 items-center pl-2 pr-6 transition-colors active:opacity-70 ${
-                note.pinned ? 'text-amber' : 'text-ink4 hover:text-amber'
-              }`}
-            >
-              <BookmarkIcon size={15} filled={note.pinned} />
-            </button>
-          </li>
-        ))}
+        {notes.map((note, i) => {
+          const folder = folders.find((f) => f.id === note.folder);
+          return (
+            <li key={note.id} className="flex items-center hover:bg-paper">
+              <button
+                onClick={() => onSelect(note.id)}
+                style={{ transform: `rotate(${CARD_TILTS[i % CARD_TILTS.length]}deg)` }}
+                className="flex min-w-0 flex-1 gap-3 py-3 pl-6 pr-2 text-left"
+              >
+                <span className="mt-1">
+                  <KindSymbol kind={note.kind ?? 'note'} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  {note.text.trim() ? (
+                    <PreviewText text={note.text} links={note.links} className="text-sm text-ink" />
+                  ) : (
+                    <p className="text-sm text-ink4">empty note</p>
+                  )}
+                  <p className="mt-1 text-xs text-ink4">
+                    {note.date} · {note.time}
+                    {folder && (
+                      <>
+                        {' · '}
+                        <span
+                          className="mr-1 inline-block size-[7px] rounded-full"
+                          style={{ backgroundColor: folder.color }}
+                        />
+                        {folder.name}
+                      </>
+                    )}
+                  </p>
+                </div>
+              </button>
+              <button
+                onClick={() => onPin(note.id, !note.pinned)}
+                aria-label={note.pinned ? 'unpin' : 'pin'}
+                className={`flex shrink-0 items-center pl-2 pr-6 transition-colors active:opacity-70 ${
+                  note.pinned ? 'text-amber' : 'text-ink4 hover:text-amber'
+                }`}
+              >
+                <BookmarkIcon size={15} filled={note.pinned} />
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

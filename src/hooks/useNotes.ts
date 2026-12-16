@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Note } from 'kaori-core';
+import type { Note, NoteKind } from 'kaori-core';
 import { createNoteActions } from 'kaori-core';
 import { sqliteNoteAdapter } from '../storage/sqliteNoteAdapter';
 
@@ -22,8 +22,8 @@ export function useNotes() {
   }, [refresh]);
 
   const addNote = useCallback(
-    async (text: string) => {
-      const note = await noteActions.addNote(text, null);
+    async (text: string, folderId: string | null, kind: NoteKind) => {
+      const note = await noteActions.addNote(text, folderId, kind);
       await refresh();
       return note;
     },
@@ -31,7 +31,7 @@ export function useNotes() {
   );
 
   const updateNote = useCallback(
-    async (id: string, patch: Partial<Pick<Note, 'text' | 'folder' | 'pinned' | 'links'>>) => {
+    async (id: string, patch: Partial<Pick<Note, 'text' | 'folder' | 'pinned' | 'links' | 'kind'>>) => {
       await noteActions.updateNote(id, patch);
       await refresh();
     },

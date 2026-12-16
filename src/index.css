@@ -77,6 +77,10 @@
   --radius-button: 14px;
 }
 
+:root {
+  color-scheme: dark; /* scrollbars and open select lists, which Windows draws light otherwise */
+}
+
 body {
   background-color: var(--color-bg);
   color: var(--color-ink);

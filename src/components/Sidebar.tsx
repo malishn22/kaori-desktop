@@ -10,7 +10,7 @@ type Props = {
 
 const ITEMS: { key: Section; label: string; Icon: ComponentType<{ size?: number; className?: string }> }[] = [
   { key: 'notes', label: 'notes', Icon: CircleIcon },
-  { key: 'tasks', label: 'tasks', Icon: TaskIcon },
+  { key: 'tasks', label: 'actions', Icon: TaskIcon },
   { key: 'routines', label: 'routines', Icon: RoutineIcon },
   { key: 'folders', label: 'folders', Icon: FolderIcon },
 ];

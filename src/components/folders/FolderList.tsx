@@ -79,7 +79,7 @@ export function FolderList({ folders, notes, tasks, onSelect, onNew, onReorder, 
                     <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: folder.color }} />
                     <span className="flex-1 truncate text-sm text-ink">{folder.name}</span>
                     <span className="text-xs text-ink4">
-                      {c.notes} notes · {c.tasks} tasks
+                      {c.notes} notes · {c.tasks} actions
                     </span>
                   </button>
                   <button

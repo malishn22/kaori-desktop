@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { isSameDay } from 'kaori-core';
 import { ChevronIcon } from '../../assets/icons';
 
 type Props = {
@@ -13,10 +14,6 @@ const MONTH_NAMES = [
 const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 type Cell = { key: string; day: number | null; date: Date | null; isToday: boolean; isSelected: boolean };
-
-function isSameDay(a: Date, b: Date): boolean {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-}
 
 // Ported from kaori-app's CalendarPicker.tsx buildGrid() — pure date-cell logic,
 // unchanged. The RN Modal/Animated/Pressable-backdrop plumbing is replaced with a plain

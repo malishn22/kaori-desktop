@@ -1,70 +1,122 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { Task, Routine } from 'kaori-core';
-import { nextOccurrence } from 'kaori-core';
+import { dateKey, nextOccurrence } from 'kaori-core';
 
-// Deterministic IDs — re-posting a notification with the same id replaces the old one,
-// so unlike kaori-app (which needs an AsyncStorage-backed ID registry since
-// expo-notifications/notifee generate random IDs), no ID-tracking storage is needed.
+// Keeps the scheduled reminders in step with the data, the way kaori-app's
+// utils/notifications.ts does. useReminders calls these; nothing else schedules anything.
+//
+// Ids come from the item, so a reminder can be replaced or cancelled without remembering it.
 const taskReminderId = (id: string) => `task-${id}`;
 const routineReminderId = (id: string, day: number) => `routine-${id}-${day}`;
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 
-export async function requestNotificationAuth(): Promise<boolean> {
-  return invoke<boolean>('request_notification_auth');
+// Every change runs here, one at a time and in order. Side by side, a cancel could finish
+// before the schedule it was meant to undo.
+let queue: Promise<void> = Promise.resolve();
+
+function enqueue(job: () => Promise<void>): Promise<void> {
+  queue = queue.then(job).catch((e) => console.warn('[Kaori] reminder update failed:', e));
+  return queue;
 }
 
-export async function cancelTaskReminder(id: string): Promise<void> {
-  await invoke('cancel_reminder', { id: taskReminderId(id) });
+async function cancel(id: string): Promise<void> {
+  await invoke('cancel_reminder', { id });
 }
 
-export async function scheduleTaskReminder(task: Task): Promise<void> {
-  if (!task.reminderAt || task.done || task.archived) {
-    return cancelTaskReminder(task.id);
-  }
-  const delaySecs = (new Date(task.reminderAt).getTime() - Date.now()) / 1000;
-  if (delaySecs <= 0) return cancelTaskReminder(task.id);
-  await invoke('schedule_reminder', {
-    id: taskReminderId(task.id),
-    title: 'Task Reminder',
-    body: task.title,
-    delaySecs,
-  });
+async function schedule(id: string, title: string, body: string, at: Date): Promise<void> {
+  const delaySecs = (at.getTime() - Date.now()) / 1000;
+  if (delaySecs <= 0) return;
+  await invoke('schedule_reminder', { id, title, body, delaySecs });
 }
 
-// Routines are recurring by design but mac-usernotifications only offers one-shot
-// scheduling, so each active weekday is scheduled as its own next-occurrence one-shot.
-// LIMITATION (accepted, not hidden): if the app isn't reopened for more than ~1 week,
-// these go stale until the next launch or edit re-derives them — bounded by
-// rescheduleAll() below, called once per app launch in App.tsx in addition to on edit.
-export async function cancelRoutineReminders(id: string): Promise<void> {
-  await Promise.all(ALL_DAYS.map((day) => invoke('cancel_reminder', { id: routineReminderId(id, day) })));
+async function scheduleTask(task: Task): Promise<void> {
+  if (!task.reminderAt || task.done || task.archived) return;
+  await schedule(taskReminderId(task.id), 'Action Reminder', task.title, new Date(task.reminderAt));
 }
 
-export async function scheduleRoutineReminders(routine: Routine): Promise<void> {
-  await cancelRoutineReminders(routine.id);
-  if (!routine.active || routine.archived || !routine.reminderTime || routine.daysOfWeek.length === 0) {
-    return;
-  }
+// The OS only offers one-shot reminders here, so each weekday gets its next occurrence,
+// skipping a day already ticked done. useReminders renews them every day.
+async function scheduleRoutine(routine: Routine): Promise<void> {
+  if (!routine.active || routine.archived || !routine.reminderTime) return;
   const [hour, minute] = routine.reminderTime.split(':').map(Number);
   for (const day of routine.daysOfWeek) {
-    const delaySecs = (nextOccurrence(day, hour, minute).getTime() - Date.now()) / 1000;
-    await invoke('schedule_reminder', {
-      id: routineReminderId(routine.id, day),
-      title: 'Routine Reminder',
-      body: routine.title,
-      delaySecs,
-    });
+    const at = nextOccurrence(day, hour, minute);
+    if (routine.completions[dateKey(at)]) at.setDate(at.getDate() + 7);
+    await schedule(routineReminderId(routine.id, day), 'Routine Reminder', routine.title, at);
   }
 }
 
-export async function rescheduleAll(tasks: Task[], routines: Routine[]): Promise<void> {
-  for (const t of tasks) await scheduleTaskReminder(t);
-  for (const r of routines) await scheduleRoutineReminders(r);
+/** Calls `update` for each item that is new or differs in `key`, and `remove` for each gone. */
+function diff<T extends { id: string }>(
+  before: T[],
+  after: T[],
+  key: (item: T) => string,
+  update: (item: T) => void,
+  remove: (item: T) => void,
+) {
+  if (before === after) return;
+  const gone = new Map(before.map((item) => [item.id, item]));
+  for (const item of after) {
+    const old = gone.get(item.id);
+    gone.delete(item.id);
+    if (!old || key(old) !== key(item)) update(item);
+  }
+  gone.forEach(remove);
 }
 
-// Settings screen's reminders toggle, turned off — wipes every currently-scheduled
-// reminder without touching the underlying task/routine data.
-export async function cancelAll(tasks: Task[], routines: Routine[]): Promise<void> {
-  await Promise.all(tasks.map((t) => cancelTaskReminder(t.id)));
-  await Promise.all(routines.map((r) => cancelRoutineReminders(r.id)));
+/** Bring the reminders of every task that changed in line with it. */
+export function syncTaskReminders(before: Task[], after: Task[]) {
+  diff(
+    before,
+    after,
+    (t) => JSON.stringify([t.title, t.reminderAt ?? null, t.done, !!t.archived]),
+    (task) =>
+      enqueue(async () => {
+        await cancel(taskReminderId(task.id));
+        await scheduleTask(task);
+      }),
+    (task) => enqueue(() => cancel(taskReminderId(task.id))),
+  );
+}
+
+/** Bring the reminders of every routine that changed in line with it. */
+export function syncRoutineReminders(before: Routine[], after: Routine[]) {
+  const today = dateKey();
+  const cancelDays = async (routine: Routine) => {
+    for (const day of ALL_DAYS) await cancel(routineReminderId(routine.id, day));
+  };
+  diff(
+    before,
+    after,
+    (r) =>
+      JSON.stringify([r.title, r.daysOfWeek, r.reminderTime, r.active, !!r.archived, !!r.completions[today]]),
+    (routine) =>
+      enqueue(async () => {
+        await cancelDays(routine);
+        await scheduleRoutine(routine);
+      }),
+    (routine) => enqueue(() => cancelDays(routine)),
+  );
+}
+
+async function cancelPending(): Promise<void> {
+  for (const id of await invoke<string[]>('list_pending_reminder_ids')) await cancel(id);
+}
+
+export function cancelAllReminders(): Promise<void> {
+  return enqueue(cancelPending);
+}
+
+/**
+ * Schedule everything from scratch (app start, reminders switched on, a new day). `current` is
+ * read when the job runs, not when it is queued; whatever changes after that has its own job.
+ */
+export function rescheduleAllReminders(current: () => { tasks: Task[]; routines: Routine[] }): Promise<void> {
+  return enqueue(async () => {
+    if (!(await invoke<boolean>('request_notification_auth'))) return;
+    await cancelPending();
+    const { tasks, routines } = current();
+    for (const task of tasks) await scheduleTask(task);
+    for (const routine of routines) await scheduleRoutine(routine);
+  });
 }

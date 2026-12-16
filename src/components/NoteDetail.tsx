@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Note } from 'kaori-core';
-import { toggleCheckboxLine } from 'kaori-core';
+import type { Folder, Note, NoteKind } from 'kaori-core';
+import { KIND_COLORS, toggleCheckboxLine } from 'kaori-core';
+import { FolderSelect } from './FolderSelect';
+import { KindSelector } from './KindSelector';
+import { KindSymbol } from './KindSymbol';
 import { NoteEditor, type NoteEditorHandle } from './NoteEditor';
 import { FormatToolbar } from './FormatToolbar';
 import { FormattedView } from './FormattedView';
@@ -9,23 +12,45 @@ import { BarButton } from './BarButton';
 import { ChevronIcon, EditIcon, CheckIcon } from '../assets/icons';
 import { useDictation } from '../hooks/useDictation';
 
+const PLACEHOLDERS: Record<NoteKind, string> = {
+  note: "what's on your mind…",
+  experience: 'what happened…',
+  mood: 'how do you feel…',
+};
+
 type Props = {
   note: Note | null; // null = creating a new note
+  folders: Folder[];
   onBack: () => void;
-  onCreate: (text: string) => void | Promise<void>;
-  onSave: (id: string, text: string) => void | Promise<void>;
+  onCreate: (text: string, folderId: string | null, kind: NoteKind) => void | Promise<void>;
+  onSave: (id: string, patch: Partial<Pick<Note, 'text' | 'folder' | 'kind'>>) => void | Promise<void>;
   onDelete: (id: string) => void | Promise<void>;
   onPin: (id: string, pinned: boolean) => void | Promise<void>;
   onArchive: (id: string, archived: boolean) => void | Promise<void>;
+  onConvert: (note: Note) => void | Promise<void>;
 };
 
 // Screen-level component: owns the view/edit toggle (mirrors kaori-app's `editing`
 // state in app/note/[id].tsx). New notes open straight into edit mode; existing notes
 // open in view mode (rendered formatting, checkboxes tappable) with an edit button.
-export function NoteDetail({ note, onBack, onCreate, onSave, onDelete, onPin, onArchive }: Props) {
+export function NoteDetail({
+  note,
+  folders,
+  onBack,
+  onCreate,
+  onSave,
+  onDelete,
+  onPin,
+  onArchive,
+  onConvert,
+}: Props) {
   const isNew = note === null;
   const [mode, setMode] = useState<'view' | 'edit'>(isNew ? 'edit' : 'view');
   const [draft, setDraft] = useState(note?.text ?? '');
+  const [draftFolderId, setDraftFolderId] = useState<string | null>(note?.folder ?? null);
+  const [draftKind, setDraftKind] = useState<NoteKind>('note'); // new notes only
+  const kind = note?.kind ?? 'note';
+  const folder = folders.find((f) => f.id === note?.folder);
   const editorRef = useRef<NoteEditorHandle>(null);
   const dictation = useDictation({
     onTranscript: (transcript, isFinal) => editorRef.current?.updateDictation(transcript, isFinal),
@@ -53,6 +78,7 @@ export function NoteDetail({ note, onBack, onCreate, onSave, onDelete, onPin, on
 
   function handleEditClick() {
     setDraft(note!.text);
+    setDraftFolderId(note!.folder);
     setMode('edit');
   }
 
@@ -62,9 +88,9 @@ export function NoteDetail({ note, onBack, onCreate, onSave, onDelete, onPin, on
     // session bleeding its transcript into whatever got opened/created next.
     if (dictation.isListening) dictation.stop();
     if (isNew) {
-      await onCreate(draft);
+      await onCreate(draft, draftFolderId, draftKind);
     } else {
-      await onSave(note.id, draft);
+      await onSave(note.id, { text: draft, folder: draftFolderId });
       setMode('view');
     }
   }
@@ -85,7 +111,7 @@ export function NoteDetail({ note, onBack, onCreate, onSave, onDelete, onPin, on
 
   async function handleCheckboxToggle(lineIndex: number) {
     if (isNew) return;
-    await onSave(note.id, toggleCheckboxLine(note.text, lineIndex));
+    await onSave(note.id, { text: toggleCheckboxLine(note.text, lineIndex) });
   }
 
   return (
@@ -110,8 +136,24 @@ export function NoteDetail({ note, onBack, onCreate, onSave, onDelete, onPin, on
               </button>
               <DetailMenu
                 items={[
+                  {
+                    label: 'change kind',
+                    expand: (close) => (
+                      <KindSelector
+                        selected={kind}
+                        onSelect={(next) => {
+                          onSave(note.id, { kind: next });
+                          close();
+                        }}
+                      />
+                    ),
+                  },
                   { label: note.pinned ? 'unpin' : 'pin', onClick: () => onPin(note.id, !note.pinned) },
-                  { label: note.archived ? 'unarchive' : 'archive', onClick: () => onArchive(note.id, !note.archived) },
+                  {
+                    label: note.archived ? 'unarchive' : 'archive',
+                    onClick: () => onArchive(note.id, !note.archived),
+                  },
+                  { label: 'convert to action', onClick: () => onConvert(note) },
                   { label: 'delete', confirmLabel: 'tap again to confirm', onClick: () => onDelete(note.id) },
                 ]}
               />
@@ -122,17 +164,35 @@ export function NoteDetail({ note, onBack, onCreate, onSave, onDelete, onPin, on
 
       {mode === 'view' && !isNew ? (
         <div className="flex-1 overflow-y-auto px-6 py-5">
+          <div className="mb-3 flex items-center gap-2 text-[13px]">
+            <KindSymbol kind={kind} />
+            <span style={{ color: KIND_COLORS[kind] }}>{kind}</span>
+            {folder && (
+              <span className="flex items-center gap-1.5 text-ink3">
+                <span className="opacity-40">·</span>
+                <span className="size-[7px] rounded-full" style={{ backgroundColor: folder.color }} />
+                {folder.name}
+              </span>
+            )}
+          </div>
           <FormattedView text={note.text} links={note.links} onCheckboxToggle={handleCheckboxToggle} />
           <p className="mt-4 text-sm text-ink3">{wordCount(note.text)} words</p>
         </div>
       ) : (
-        <NoteEditor
-          ref={editorRef}
-          draft={draft}
-          onDraftChange={setDraft}
-          placeholder="start typing…"
-          autoFocus
-        />
+        <>
+          {isNew && (
+            <div className="px-6 pt-5">
+              <KindSelector selected={draftKind} onSelect={setDraftKind} />
+            </div>
+          )}
+          <NoteEditor
+            ref={editorRef}
+            draft={draft}
+            onDraftChange={setDraft}
+            placeholder={PLACEHOLDERS[isNew ? draftKind : kind]}
+            autoFocus
+          />
+        </>
       )}
 
       {mode === 'edit' && (
@@ -144,12 +204,18 @@ export function NoteDetail({ note, onBack, onCreate, onSave, onDelete, onPin, on
             onStrikethrough={() => editorRef.current?.wrapStrikethrough()}
             isListening={dictation.isListening}
             onMicToggle={handleMicToggle}
+            isMicAvailable={dictation.isAvailable}
           />
-          {/* Note has no due-date/reminder/folder metadata row like Task/Routine do —
-              this row exists purely to give the save button the same consistent home
-              (border-t px-6 py-4, right-aligned) across all three detail screens. */}
-          <div className="flex items-center justify-end border-t border-line px-6 py-4">
-            <BarButton onClick={handleSave} icon={<CheckIcon size={22} />} disabled={!draft.trim()} label="save" />
+          <div className="flex items-center justify-between gap-3 border-t border-line px-6 py-4">
+            <div>
+              <FolderSelect folders={folders} value={draftFolderId} onChange={setDraftFolderId} />
+            </div>
+            <BarButton
+              onClick={handleSave}
+              icon={<CheckIcon size={22} />}
+              disabled={!draft.trim()}
+              label="save"
+            />
           </div>
         </>
       )}

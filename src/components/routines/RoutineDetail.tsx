@@ -10,7 +10,6 @@ import { DetailMenu } from '../DetailMenu';
 import { BarButton } from '../BarButton';
 import { ChevronIcon, EditIcon, CheckIcon } from '../../assets/icons';
 import { useDictation } from '../../hooks/useDictation';
-import { cancelRoutineReminders } from '../../native/notifications';
 
 type Props = {
   routine: Routine | null; // null = creating a new routine
@@ -137,7 +136,7 @@ export function RoutineDetail({
                   },
                   { label: routine.pinned ? 'unpin' : 'pin', onClick: () => onPin(routine.id, !routine.pinned) },
                   ...(routine.reminderTime
-                    ? [{ label: 'mute reminder', onClick: () => cancelRoutineReminders(routine.id) }]
+                    ? [{ label: 'mute reminder', onClick: () => onSave(routine.id, { reminderTime: null }) }]
                     : []),
                   {
                     label: routine.archived ? 'unarchive' : 'archive',
@@ -191,6 +190,7 @@ export function RoutineDetail({
             onStrikethrough={() => editorRef.current?.wrapStrikethrough()}
             isListening={dictation.isListening}
             onMicToggle={handleMicToggle}
+            isMicAvailable={dictation.isAvailable}
           />
           <div className="flex items-end justify-between gap-3 border-t border-line px-6 py-4">
             <div className="flex flex-1 flex-col gap-3">

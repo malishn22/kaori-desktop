@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import type { Note, Task } from 'kaori-core';
+import { createConvertActions } from 'kaori-core';
 import { Sidebar, type Section } from './components/Sidebar';
 import { NotesSection } from './components/NotesSection';
 import { TasksSection } from './components/TasksSection';
@@ -11,7 +13,11 @@ import { useRoutines } from './hooks/useRoutines';
 import { useFolders } from './hooks/useFolders';
 import { useSettings } from './hooks/useSettings';
 import { useProfile } from './hooks/useProfile';
-import { requestNotificationAuth, rescheduleAll } from './native/notifications';
+import { useReminders } from './hooks/useReminders';
+import { sqliteNoteAdapter } from './storage/sqliteNoteAdapter';
+import { sqliteTaskAdapter } from './storage/sqliteTaskAdapter';
+
+const convertActions = createConvertActions(sqliteNoteAdapter, sqliteTaskAdapter);
 
 // Thin shell: owns which section is active + all four data hooks (lifted here, not
 // owned per-section) so useFolders' cascade actions (deleteFolder/archiveFolder, which
@@ -19,6 +25,7 @@ import { requestNotificationAuth, rescheduleAll } from './native/notifications';
 // that only works if they're the same hook instance, not a separate one per section.
 function App() {
   const [section, setSection] = useState<Section>('notes');
+  const [openId, setOpenId] = useState<string | null>(null);
   const notesData = useNotes();
   const tasksData = useTasks();
   const routinesData = useRoutines();
@@ -34,20 +41,28 @@ function App() {
     settingsData.loaded &&
     profileData.loaded;
 
-  // Launch-time reconciliation: request notification auth once, then reschedule
-  // everything — bounds the "routine reminders go stale after ~1 week unopened"
-  // limitation (see native/notifications.ts) to at most one app-restart-free week.
-  // Gated on the settings screen's reminders toggle; toggling it mid-session is handled
-  // entirely by SettingsSection's own handler, not by re-running this effect.
-  useEffect(() => {
-    if (!allLoaded) return;
-    if (!settingsData.settings.notificationsEnabled) return;
-    requestNotificationAuth().then((granted) => {
-      if (granted) rescheduleAll(tasksData.tasks, routinesData.routines);
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally once per
-    // launch; per-edit rescheduling is handled by the hook wrappers, not this effect.
-  }, [allLoaded]);
+  useReminders(allLoaded && settingsData.settings.notificationsEnabled, tasksData.tasks, routinesData.routines);
+
+  function openSection(next: Section, id: string | null = null) {
+    setSection(next);
+    setOpenId(id);
+  }
+
+  // Both move to the new entry before the old one leaves the list, so its page isn't left
+  // open on an entry that no longer exists.
+  async function convertNoteToTask(note: Note) {
+    const task = await convertActions.convertNoteToTask(note);
+    await tasksData.refresh();
+    openSection('tasks', task.id);
+    await notesData.refresh();
+  }
+
+  async function convertTaskToNote(task: Task) {
+    const note = await convertActions.convertTaskToNote(task);
+    await notesData.refresh();
+    openSection('notes', note.id);
+    await tasksData.refresh();
+  }
 
   if (!allLoaded) {
     return (
@@ -59,10 +74,24 @@ function App() {
 
   return (
     <div className="flex h-screen">
-      <Sidebar current={section} onSelect={setSection} />
+      <Sidebar current={section} onSelect={openSection} />
       <div className="flex-1 overflow-hidden">
-        {section === 'notes' && <NotesSection {...notesData} />}
-        {section === 'tasks' && <TasksSection {...tasksData} folders={foldersData.folders} />}
+        {section === 'notes' && (
+          <NotesSection
+            {...notesData}
+            folders={foldersData.folders}
+            openId={openId}
+            onConvert={convertNoteToTask}
+          />
+        )}
+        {section === 'tasks' && (
+          <TasksSection
+            {...tasksData}
+            folders={foldersData.folders}
+            openId={openId}
+            onConvert={convertTaskToNote}
+          />
+        )}
         {section === 'routines' && <RoutinesSection {...routinesData} />}
         {section === 'folders' && (
           <FoldersSection {...foldersData} notes={notesData.notes} tasks={tasksData.tasks} />

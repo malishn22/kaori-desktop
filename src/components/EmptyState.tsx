@@ -7,7 +7,7 @@ const TASK_LINES = [0.6, 0.75, 0.5, 0.65, 0.45];
 
 const VARIANT_LABEL: Record<Props['variant'], string> = {
   notes: 'notebook',
-  tasks: 'tasks',
+  tasks: 'actions',
   routines: 'routines',
   folders: 'folders',
 };
