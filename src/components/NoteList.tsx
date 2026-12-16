@@ -1,4 +1,5 @@
 import type { Folder, Note } from 'kaori-core';
+import { computeDisplayStrings } from 'kaori-core';
 import { KindSymbol } from './KindSymbol';
 import { PreviewText } from './PreviewText';
 import { Underline } from './Underline';
@@ -88,6 +89,8 @@ function NoteSection({
       <ul className="divide-y divide-line">
         {notes.map((note, i) => {
           const folder = folders.find((f) => f.id === note.folder);
+          // Not the stored strings: the phone writes "today" there.
+          const { date, time } = computeDisplayStrings(note.createdAt);
           return (
             <li key={note.id} className="flex items-center hover:bg-paper">
               <button
@@ -105,7 +108,7 @@ function NoteSection({
                     <p className="text-sm text-ink4">empty note</p>
                   )}
                   <p className="mt-1 text-xs text-ink4">
-                    {note.date} · {note.time}
+                    {date} · {time}
                     {folder && (
                       <>
                         {' · '}

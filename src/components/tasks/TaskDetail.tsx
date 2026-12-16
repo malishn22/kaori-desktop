@@ -12,6 +12,7 @@ import { DetailMenu } from '../DetailMenu';
 import { BarButton } from '../BarButton';
 import { ChevronIcon, EditIcon, CheckIcon } from '../../assets/icons';
 import { useDictation } from '../../hooks/useDictation';
+import { useHoldSync } from '../../hooks/useSync';
 
 type Props = {
   task: Task | null; // null = creating a new task
@@ -51,6 +52,7 @@ export function TaskDetail({
 }: Props) {
   const isNew = task === null;
   const [mode, setMode] = useState<'view' | 'edit'>(isNew ? 'edit' : 'view');
+  useHoldSync(mode === 'edit' && !isNew);
   const [draftTitle, setDraftTitle] = useState(task?.title ?? '');
   const [draftDueDate, setDraftDueDate] = useState<Date | null>(
     task?.dueDate ? new Date(task.dueDate) : null,

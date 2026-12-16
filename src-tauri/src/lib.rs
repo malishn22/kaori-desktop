@@ -122,6 +122,19 @@ const CREATE_CANVAS_FILES_TABLE: &str = "
 // existed, which read as plain notes.
 const ADD_NOTE_KIND: &str = "ALTER TABLE notes ADD COLUMN kind TEXT;";
 
+// Where to sync and what has been synced (one row, like settings). `state` is kaori-core's
+// SyncState as JSON; an empty token means not connected.
+const CREATE_SYNC_TABLE: &str = "
+    CREATE TABLE IF NOT EXISTS sync (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        url TEXT NOT NULL DEFAULT 'https://kaori.internal',
+        token TEXT NOT NULL DEFAULT '',
+        state TEXT,
+        last_synced_at INTEGER
+    );
+    INSERT OR IGNORE INTO sync (id) VALUES (1);
+";
+
 mod dictation;
 mod export;
 mod notifications;
@@ -210,6 +223,12 @@ pub fn run() {
             version: 7,
             description: "add_note_kind",
             sql: ADD_NOTE_KIND,
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 8,
+            description: "create_sync_table",
+            sql: CREATE_SYNC_TABLE,
             kind: MigrationKind::Up,
         },
     ];

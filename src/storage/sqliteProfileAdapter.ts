@@ -1,16 +1,5 @@
-import Database from '@tauri-apps/plugin-sql';
 import type { Profile, ProfileStorage } from 'kaori-core';
-
-const DB_PATH = 'sqlite:kaori.db';
-
-let dbPromise: Promise<Database> | null = null;
-
-function getDb(): Promise<Database> {
-  if (!dbPromise) {
-    dbPromise = Database.load(DB_PATH);
-  }
-  return dbPromise;
-}
+import { getDb } from './db';
 
 type ProfileRow = { name: string; initial: string };
 

@@ -10,6 +10,7 @@ import { DetailMenu } from '../DetailMenu';
 import { BarButton } from '../BarButton';
 import { ChevronIcon, EditIcon, CheckIcon } from '../../assets/icons';
 import { useDictation } from '../../hooks/useDictation';
+import { useHoldSync } from '../../hooks/useSync';
 
 type Props = {
   routine: Routine | null; // null = creating a new routine
@@ -37,6 +38,7 @@ export function RoutineDetail({
 }: Props) {
   const isNew = routine === null;
   const [mode, setMode] = useState<'view' | 'edit'>(isNew ? 'edit' : 'view');
+  useHoldSync(mode === 'edit' && !isNew);
   const [draftTitle, setDraftTitle] = useState(routine?.title ?? '');
   const [draftDays, setDraftDays] = useState<number[]>(routine?.daysOfWeek ?? []);
   const [draftReminderTime, setDraftReminderTime] = useState<string | null>(routine?.reminderTime ?? null);

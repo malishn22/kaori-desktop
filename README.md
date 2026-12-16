@@ -4,7 +4,7 @@ Kaori for Windows and Mac: notes, experiences, moods, actions, routines and fold
 with the data in a local SQLite file. It shares its types and logic with the phone app through
 [kaori-core](../kaori-core), which must sit next to this folder.
 
-There is no sync yet: each computer keeps its own data.
+Data stays on the computer, and syncs with the other devices once a server is set in settings.
 
 ## Scripts
 
@@ -40,4 +40,6 @@ config file: `npm run dev:windows -- --config test.json`, with `{"identifier":"c
 - Windows only shows scheduled notifications for an app it knows, and it knows Kaori by the app id on the
   Start menu shortcut the installer makes. It drops a reminder if the PC is off at that time and
   stays off for more than five minutes.
+- Sync: `src/hooks/useSync.ts`, with the rules in kaori-core's `src/sync/`. Screens that edit an entry call
+  `useHoldSync`, so incoming changes can't replace a draft.
 - Planned work: [../kaori-app/docs/roadmap.md](../kaori-app/docs/roadmap.md).

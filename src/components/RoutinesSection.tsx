@@ -18,8 +18,10 @@ export function RoutinesSection({
 }: Props) {
   const [view, setView] = useState<View>({ screen: 'list' });
 
-  if (view.screen === 'detail') {
-    const routine = view.routineId ? (routines.find((r) => r.id === view.routineId) ?? null) : null;
+  const routine = view.screen === 'detail' ? (routines.find((r) => r.id === view.routineId) ?? null) : null;
+
+  // An entry that is gone, e.g. deleted on another device, falls back to the list.
+  if (view.screen === 'detail' && (routine || view.routineId === null)) {
     return (
       <RoutineDetail
         routine={routine}

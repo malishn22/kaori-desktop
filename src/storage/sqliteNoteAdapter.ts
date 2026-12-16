@@ -1,18 +1,5 @@
-import Database from '@tauri-apps/plugin-sql';
 import type { Note, NoteKind, StorageAdapter } from 'kaori-core';
-
-// The Rust side (src-tauri/src/lib.rs) registers a migration that creates this exact
-// `notes` table against the same "sqlite:kaori.db" path on app startup.
-const DB_PATH = 'sqlite:kaori.db';
-
-let dbPromise: Promise<Database> | null = null;
-
-function getDb(): Promise<Database> {
-  if (!dbPromise) {
-    dbPromise = Database.load(DB_PATH);
-  }
-  return dbPromise;
-}
+import { getDb } from './db';
 
 // Raw shape of a `notes` row as SQLite returns it — snake_case columns, tags/links
 // JSON-serialized to TEXT, booleans as 0/1.
@@ -62,7 +49,7 @@ export const sqliteNoteAdapter: StorageAdapter<Note> = {
   async create(note) {
     const db = await getDb();
     await db.execute(
-      `INSERT INTO notes (id, folder, text, time, date, created_at, tags, pinned, links, archived, kind)
+      `INSERT OR REPLACE INTO notes (id, folder, text, time, date, created_at, tags, pinned, links, archived, kind)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
         note.id,

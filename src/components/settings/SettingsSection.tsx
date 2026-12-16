@@ -8,6 +8,7 @@ import { exportData } from '../../native/export';
 import { OptionPicker } from './OptionPicker';
 import { ToggleSwitch } from './ToggleSwitch';
 import { ProfileCard } from './ProfileCard';
+import { SyncSettings, type SyncProps } from './SyncSettings';
 import { ArchivedView } from './ArchivedView';
 import { Underline } from '../Underline';
 
@@ -16,6 +17,7 @@ import { Underline } from '../Underline';
 // signatures (Settings vs Profile), which an intersection can't simultaneously satisfy.
 type Props = Pick<ReturnType<typeof useSettings>, 'settings' | 'updateSettings'> &
   Pick<ReturnType<typeof useProfile>, 'profile' | 'updateName'> & {
+    sync: SyncProps;
     tasks: Task[];
     routines: Routine[];
     notes: Note[];
@@ -48,6 +50,7 @@ export function SettingsSection({
   updateSettings,
   profile,
   updateName,
+  sync,
   tasks,
   routines,
   notes,
@@ -167,16 +170,7 @@ export function SettingsSection({
         <h2 className="text-xs uppercase tracking-wide text-ink4">sync</h2>
         <Underline width={28} className="mb-3 mt-1 text-amber" />
         <div className="divide-y divide-line rounded-2xl border border-line">
-          <div className="flex items-center justify-between px-4 py-3.5">
-            <div>
-              <p className="text-sm text-ink">cloud — synced</p>
-              <p className="text-xs text-ink4">just now · all {activeNotes.length} notes</p>
-            </div>
-            {/* Decorative, same as mobile's <CustomSwitch value={true} /> with no
-                onValueChange — no real cloud-sync backend exists yet (a later phase in
-                the roadmap); this is a deliberate placeholder, not a bug. */}
-            <ToggleSwitch value={true} onChange={() => {}} label="cloud sync (placeholder)" />
-          </div>
+          <SyncSettings {...sync} />
           <Row label="export data">
             <button type="button" onClick={handleExport} className="text-sm text-ink3 hover:text-ink">
               export

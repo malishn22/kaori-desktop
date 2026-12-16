@@ -1,16 +1,5 @@
-import Database from '@tauri-apps/plugin-sql';
 import type { Folder, StorageAdapter } from 'kaori-core';
-
-const DB_PATH = 'sqlite:kaori.db';
-
-let dbPromise: Promise<Database> | null = null;
-
-function getDb(): Promise<Database> {
-  if (!dbPromise) {
-    dbPromise = Database.load(DB_PATH);
-  }
-  return dbPromise;
-}
+import { getDb } from './db';
 
 // `order` is a SQL keyword — Folder.order maps to the sort_order column.
 type FolderRow = {
@@ -51,7 +40,7 @@ export const sqliteFolderAdapter: StorageAdapter<Folder> = {
   async create(folder) {
     const db = await getDb();
     await db.execute(
-      `INSERT INTO folders (id, name, count, color, updated, note, created_at, pinned, archived, sort_order)
+      `INSERT OR REPLACE INTO folders (id, name, count, color, updated, note, created_at, pinned, archived, sort_order)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
       [
         folder.id,

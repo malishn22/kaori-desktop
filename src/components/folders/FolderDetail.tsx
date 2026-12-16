@@ -6,6 +6,7 @@ import { PreviewText } from '../PreviewText';
 import { DetailMenu } from '../DetailMenu';
 import { BarButton } from '../BarButton';
 import { ChevronIcon, CheckIcon } from '../../assets/icons';
+import { useHoldSync } from '../../hooks/useSync';
 import { FOLDER_COLORS } from '../../constants/folderColors';
 
 type Props = {
@@ -39,6 +40,11 @@ export function FolderDetail({
   const isNew = folder === null;
   const [draftName, setDraftName] = useState(folder?.name ?? '');
   const [draftColor, setDraftColor] = useState(folder?.color ?? FOLDER_COLORS[0]);
+
+  const [editingName, setEditingName] = useState(false);
+  useHoldSync(editingName && !isNew);
+  const name = isNew || editingName ? draftName : folder.name;
+  const color = isNew ? draftColor : folder.color;
 
   async function handleCreate() {
     if (!draftName.trim()) return;
@@ -78,11 +84,18 @@ export function FolderDetail({
 
       <div className="flex-1 overflow-y-auto px-6 py-5">
         <div className="mb-5 flex items-center gap-3">
-          <span className="size-4 shrink-0 rounded-full" style={{ backgroundColor: draftColor }} />
+          <span className="size-4 shrink-0 rounded-full" style={{ backgroundColor: color }} />
           <input
-            value={draftName}
+            value={name}
+            onFocus={() => {
+              if (!isNew) setDraftName(folder.name);
+              setEditingName(true);
+            }}
             onChange={(e) => setDraftName(e.target.value)}
-            onBlur={() => !isNew && draftName.trim() && onRename(folder.id, draftName)}
+            onBlur={async () => {
+              if (!isNew && draftName.trim() && draftName !== folder.name) await onRename(folder.id, draftName);
+              setEditingName(false);
+            }}
             placeholder="folder name"
             className="flex-1 bg-transparent text-lg font-medium text-ink outline-none placeholder:text-ink4"
           />
@@ -90,7 +103,7 @@ export function FolderDetail({
 
         <p className="mb-2 text-xs uppercase tracking-wide text-ink4">color</p>
         <FolderColorPicker
-          value={draftColor}
+          value={color}
           onChange={(color) => {
             setDraftColor(color);
             if (!isNew) onColorChange(folder.id, color);

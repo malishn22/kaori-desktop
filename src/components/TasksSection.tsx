@@ -28,8 +28,10 @@ export function TasksSection({
 }: Props) {
   const [view, setView] = useState<View>(openId ? { screen: 'detail', taskId: openId } : { screen: 'list' });
 
-  if (view.screen === 'detail') {
-    const task = view.taskId ? (tasks.find((t) => t.id === view.taskId) ?? null) : null;
+  const task = view.screen === 'detail' ? (tasks.find((t) => t.id === view.taskId) ?? null) : null;
+
+  // An entry that is gone, e.g. deleted on another device, falls back to the list.
+  if (view.screen === 'detail' && (task || view.taskId === null)) {
     return (
       <TaskDetail
         task={task}

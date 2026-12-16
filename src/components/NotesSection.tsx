@@ -28,8 +28,10 @@ export function NotesSection({
 }: Props) {
   const [view, setView] = useState<View>(openId ? { screen: 'detail', noteId: openId } : { screen: 'list' });
 
-  if (view.screen === 'detail') {
-    const note = view.noteId ? (notes.find((n) => n.id === view.noteId) ?? null) : null;
+  const note = view.screen === 'detail' ? (notes.find((n) => n.id === view.noteId) ?? null) : null;
+
+  // An entry that is gone, e.g. deleted on another device, falls back to the list.
+  if (view.screen === 'detail' && (note || view.noteId === null)) {
     return (
       <NoteDetail
         note={note}

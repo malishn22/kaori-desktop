@@ -14,6 +14,7 @@ import { useFolders } from './hooks/useFolders';
 import { useSettings } from './hooks/useSettings';
 import { useProfile } from './hooks/useProfile';
 import { useReminders } from './hooks/useReminders';
+import { useSync } from './hooks/useSync';
 import { sqliteNoteAdapter } from './storage/sqliteNoteAdapter';
 import { sqliteTaskAdapter } from './storage/sqliteTaskAdapter';
 
@@ -42,6 +43,25 @@ function App() {
     profileData.loaded;
 
   useReminders(allLoaded && settingsData.settings.notificationsEnabled, tasksData.tasks, routinesData.routines);
+
+  const sync = useSync(
+    allLoaded,
+    {
+      notes: notesData.notes,
+      tasks: tasksData.tasks,
+      routines: routinesData.routines,
+      folders: foldersData.folders,
+      profile: profileData.profile,
+    },
+    () =>
+      Promise.all([
+        notesData.refresh(),
+        tasksData.refresh(),
+        routinesData.refresh(),
+        foldersData.refresh(),
+        profileData.refresh(),
+      ]),
+  );
 
   function openSection(next: Section, id: string | null = null) {
     setSection(next);
@@ -100,6 +120,7 @@ function App() {
           <SettingsSection
             {...settingsData}
             {...profileData}
+            sync={sync}
             tasks={tasksData.tasks}
             routines={routinesData.routines}
             notes={notesData.notes}

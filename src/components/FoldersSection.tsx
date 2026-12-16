@@ -26,8 +26,10 @@ export function FoldersSection({
 }: Props) {
   const [view, setView] = useState<View>({ screen: 'list' });
 
-  if (view.screen === 'detail') {
-    const folder = view.folderId ? (folders.find((f) => f.id === view.folderId) ?? null) : null;
+  const folder = view.screen === 'detail' ? (folders.find((f) => f.id === view.folderId) ?? null) : null;
+
+  // An entry that is gone, e.g. deleted on another device, falls back to the list.
+  if (view.screen === 'detail' && (folder || view.folderId === null)) {
     return (
       <FolderDetail
         folder={folder}

@@ -1,16 +1,5 @@
-import Database from '@tauri-apps/plugin-sql';
 import type { Routine, StorageAdapter } from 'kaori-core';
-
-const DB_PATH = 'sqlite:kaori.db';
-
-let dbPromise: Promise<Database> | null = null;
-
-function getDb(): Promise<Database> {
-  if (!dbPromise) {
-    dbPromise = Database.load(DB_PATH);
-  }
-  return dbPromise;
-}
+import { getDb } from './db';
 
 type RoutineRow = {
   id: string;
@@ -50,7 +39,7 @@ export const sqliteRoutineAdapter: StorageAdapter<Routine> = {
   async create(routine) {
     const db = await getDb();
     await db.execute(
-      `INSERT INTO routines (id, title, days_of_week, reminder_time, active, created_at, pinned, archived, completions, links)
+      `INSERT OR REPLACE INTO routines (id, title, days_of_week, reminder_time, active, created_at, pinned, archived, completions, links)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
       [
         routine.id,

@@ -1,16 +1,5 @@
-import Database from '@tauri-apps/plugin-sql';
 import type { Task, StorageAdapter } from 'kaori-core';
-
-const DB_PATH = 'sqlite:kaori.db';
-
-let dbPromise: Promise<Database> | null = null;
-
-function getDb(): Promise<Database> {
-  if (!dbPromise) {
-    dbPromise = Database.load(DB_PATH);
-  }
-  return dbPromise;
-}
+import { getDb } from './db';
 
 type TaskRow = {
   id: string;
@@ -55,7 +44,7 @@ export const sqliteTaskAdapter: StorageAdapter<Task> = {
   async create(task) {
     const db = await getDb();
     await db.execute(
-      `INSERT INTO tasks (id, folder, title, due_date, reminder_at, done, created_at, pinned, links, archived)
+      `INSERT OR REPLACE INTO tasks (id, folder, title, due_date, reminder_at, done, created_at, pinned, links, archived)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
       [
         task.id,

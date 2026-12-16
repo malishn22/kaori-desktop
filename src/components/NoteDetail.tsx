@@ -11,6 +11,7 @@ import { DetailMenu } from './DetailMenu';
 import { BarButton } from './BarButton';
 import { ChevronIcon, EditIcon, CheckIcon } from '../assets/icons';
 import { useDictation } from '../hooks/useDictation';
+import { useHoldSync } from '../hooks/useSync';
 
 const PLACEHOLDERS: Record<NoteKind, string> = {
   note: "what's on your mind…",
@@ -46,6 +47,7 @@ export function NoteDetail({
 }: Props) {
   const isNew = note === null;
   const [mode, setMode] = useState<'view' | 'edit'>(isNew ? 'edit' : 'view');
+  useHoldSync(mode === 'edit' && !isNew);
   const [draft, setDraft] = useState(note?.text ?? '');
   const [draftFolderId, setDraftFolderId] = useState<string | null>(note?.folder ?? null);
   const [draftKind, setDraftKind] = useState<NoteKind>('note'); // new notes only
