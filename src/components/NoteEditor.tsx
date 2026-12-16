@@ -20,7 +20,8 @@ type Props = {
   draft: string;
   onDraftChange: (next: string) => void;
   placeholder?: string;
-  autoFocus?: boolean;
+  /** Where the cursor starts. At the end if left out. */
+  initialCaret?: number;
 };
 
 // Pure edit-mode subcomponent — just the textarea + toolbar-driven markup insertion.
@@ -29,7 +30,7 @@ type Props = {
 // reposition its own caret after an external value swap the way RN's TextInput does, so
 // cursor restoration here is explicit (see the effect below).
 export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEditor(
-  { draft, onDraftChange, placeholder, autoFocus },
+  { draft, onDraftChange, placeholder, initialCaret },
   ref,
 ) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -38,6 +39,16 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
   // The dictation "anchor": the replaceable region an in-progress utterance currently
   // occupies. null when not dictating. Mirrors kaori-app's TextContent.tsx exactly.
   const dictationRef = useRef<{ start: number; length: number } | null>(null);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    const caret = initialCaret ?? el.value.length;
+    selectionRef.current = { start: caret, end: caret };
+    el.focus();
+    el.setSelectionRange(caret, caret);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when it opens
+  }, []);
 
   // Applies a pending cursor/selection position after React has committed the new
   // `draft` value to the DOM textarea — doing this synchronously in the click handler
@@ -122,7 +133,6 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
   return (
     <textarea
       ref={textareaRef}
-      autoFocus={autoFocus}
       value={draft}
       onChange={(e) => {
         onDraftChange(e.target.value);
@@ -130,7 +140,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
       }}
       onSelect={(e) => trackSelection(e.currentTarget)}
       placeholder={placeholder}
-      className="flex-1 resize-none bg-transparent px-6 py-5 text-[20px] leading-[28px] tracking-[0.1px] text-ink outline-none placeholder:text-ink4"
+      className="w-full max-w-[768px] flex-1 resize-none bg-transparent px-6 py-5 text-[20px] leading-[28px] tracking-[0.1px] text-ink outline-none placeholder:text-ink4"
     />
   );
 });

@@ -17,7 +17,7 @@ export function FolderSelect({ folders, value, onChange }: Props) {
       value={value ?? ''}
       onChange={(e) => onChange(e.target.value || null)}
       aria-label="folder"
-      className="rounded-lg border border-line2 bg-transparent px-3 py-1.5 text-sm text-ink"
+      className="max-w-[200px] truncate rounded-lg border border-line2 bg-transparent px-3 py-1.5 text-sm text-ink"
     >
       <option value="" className="bg-paper text-ink">
         no folder

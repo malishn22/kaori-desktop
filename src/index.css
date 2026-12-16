@@ -81,6 +81,11 @@
   color-scheme: dark; /* scrollbars and open select lists, which Windows draws light otherwise */
 }
 
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line2) transparent;
+}
+
 body {
   background-color: var(--color-bg);
   color: var(--color-ink);

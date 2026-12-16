@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, type MouseEvent, type ReactNode } from 'react';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { parseNoteText, getDomain, type FormattedLine, type FormattedSegment } from 'kaori-core';
 import { CheckIcon } from '../assets/icons';
@@ -7,6 +7,8 @@ type Props = {
   text: string;
   links?: Record<string, string>;
   onCheckboxToggle?: (lineIndex: number) => void;
+  /** A click on the text, but not on a link or a checkbox, and not to select text. */
+  onEdit?: (lineIndex: number | null) => void;
 };
 
 // Ported from kaori-app's FormattedText.tsx "detail mode" (per-line row rendering,
@@ -16,12 +18,24 @@ type Props = {
 const INDICATOR_SLOT = 18;
 const BULLET_INDENT_STEP = 20;
 
-export function FormattedView({ text, links = {}, onCheckboxToggle }: Props) {
+export function FormattedView({ text, links = {}, onCheckboxToggle, onEdit }: Props) {
   const lines = useMemo(() => parseNoteText(text), [text]);
   let seq = 0;
 
+  function handleClick(e: MouseEvent) {
+    const target = e.target as HTMLElement;
+    if (target.closest('button') || window.getSelection()?.toString()) return;
+    const line = target.closest<HTMLElement>('[data-line]');
+    onEdit?.(line ? Number(line.dataset.line) : null);
+  }
+
   return (
-    <div className="text-[20px] leading-[28px] tracking-[0.1px] text-ink">
+    <div
+      onClick={onEdit && handleClick}
+      className={`break-words text-[20px] leading-[28px] tracking-[0.1px] text-ink ${
+        onEdit ? 'cursor-text' : ''
+      }`}
+    >
       {lines.map((line, lineIdx) => {
         if (line.type === 'numbered') seq++;
         else seq = 0;
@@ -85,7 +99,7 @@ function LineRow({
 }) {
   if (line.type === 'checkbox') {
     return (
-      <div className="mb-0.5 flex items-start">
+      <div data-line={lineIdx} className="mb-0.5 flex items-start">
         <button
           type="button"
           onClick={() => onCheckboxToggle?.(lineIdx)}
@@ -109,6 +123,7 @@ function LineRow({
   if (line.type === 'dotted') {
     return (
       <div
+        data-line={lineIdx}
         className="mb-0.5 flex items-start"
         style={{ marginLeft: (line.level - 1) * BULLET_INDENT_STEP }}
       >
@@ -125,7 +140,7 @@ function LineRow({
 
   if (line.type === 'numbered') {
     return (
-      <div className="mb-0.5 flex items-start">
+      <div data-line={lineIdx} className="mb-0.5 flex items-start">
         <div
           className="mr-2 mt-[5px] flex shrink-0 items-center justify-center"
           style={{ width: INDICATOR_SLOT, height: INDICATOR_SLOT }}
@@ -138,7 +153,7 @@ function LineRow({
   }
 
   // Plain line
-  return <div>{renderSegments(line.segments, links, false)}</div>;
+  return <div data-line={lineIdx}>{renderSegments(line.segments, links, false)}</div>;
 }
 
 function DotGlyph({ level }: { level: number }) {

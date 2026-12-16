@@ -1,66 +1,25 @@
 import { useState } from 'react';
-import type { useFolders } from '../hooks/useFolders';
-import type { useNotes } from '../hooks/useNotes';
-import type { useTasks } from '../hooks/useTasks';
+import type { Folder, Note, Task } from 'kaori-core';
+import { useShortcuts } from '../hooks/useShortcuts';
+import type { EntryActions } from './entryMenus';
 import { FolderList } from './folders/FolderList';
-import { FolderDetail } from './folders/FolderDetail';
+import { NewFolder } from './folders/NewFolder';
 
-type View = { screen: 'list' } | { screen: 'detail'; folderId: string | null };
-
-type Props = ReturnType<typeof useFolders> & {
-  notes: ReturnType<typeof useNotes>['notes'];
-  tasks: ReturnType<typeof useTasks>['tasks'];
+type Props = {
+  folders: Folder[];
+  notes: Note[];
+  tasks: Task[];
+  actions: EntryActions;
+  onOpen: (id: string) => void;
+  onCreate: (name: string, color: string) => Promise<void>;
+  onReorder: (orderedIds: string[]) => Promise<void>;
 };
 
-export function FoldersSection({
-  folders,
-  notes,
-  tasks,
-  addFolder,
-  renameFolder,
-  updateFolderColor,
-  pinFolder,
-  archiveFolder,
-  deleteFolder,
-  reorderFolders,
-}: Props) {
-  const [view, setView] = useState<View>({ screen: 'list' });
+// The page to add folders and put them in order. What is in one is shown by FolderEntries.
+export function FoldersSection({ onCreate, ...list }: Props) {
+  const [creating, setCreating] = useState(false);
+  useShortcuts({ 'mod+n': () => setCreating(true) });
 
-  const folder = view.screen === 'detail' ? (folders.find((f) => f.id === view.folderId) ?? null) : null;
-
-  // An entry that is gone, e.g. deleted on another device, falls back to the list.
-  if (view.screen === 'detail' && (folder || view.folderId === null)) {
-    return (
-      <FolderDetail
-        folder={folder}
-        notes={notes}
-        tasks={tasks}
-        onBack={() => setView({ screen: 'list' })}
-        onCreate={async (name, color, note) => {
-          await addFolder(name, color, note);
-          setView({ screen: 'list' });
-        }}
-        onRename={renameFolder}
-        onColorChange={updateFolderColor}
-        onPin={pinFolder}
-        onArchive={archiveFolder}
-        onDelete={async (id) => {
-          await deleteFolder(id);
-          setView({ screen: 'list' });
-        }}
-      />
-    );
-  }
-
-  return (
-    <FolderList
-      folders={folders}
-      notes={notes}
-      tasks={tasks}
-      onSelect={(id) => setView({ screen: 'detail', folderId: id })}
-      onNew={() => setView({ screen: 'detail', folderId: null })}
-      onReorder={reorderFolders}
-      onPin={pinFolder}
-    />
-  );
+  if (creating) return <NewFolder onBack={() => setCreating(false)} onCreate={onCreate} />;
+  return <FolderList {...list} onNew={() => setCreating(true)} />;
 }

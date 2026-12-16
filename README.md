@@ -20,6 +20,25 @@ do nothing.
 **Dev runs use your real data.** To try something on separate data, pass another identifier in a
 config file: `npm run dev:windows -- --config test.json`, with `{"identifier":"com.kaori.desktop.test"}` in it.
 
+## Shortcuts
+
+Ctrl is Cmd on the Mac.
+
+| Keys | What they do |
+| --- | --- |
+| Ctrl+N | New entry of the section, or in the open folder |
+| Ctrl+S, Ctrl+Enter | Save |
+| Enter | Edit the open entry |
+| Esc | Close a menu, else cancel editing, else close the entry |
+| Up / Down | Previous / next entry |
+| Ctrl+1 to Ctrl+4 | Notes, actions, routines, folders |
+| Alt+Up / Alt+Down | Move a folder on the folders page |
+
+Notes and actions can be dragged onto a folder in the sidebar.
+
+The lines next to the sidebar and the list can be dragged; a double click resets them. The widths are
+kept per computer.
+
 ## Windows and Mac differences
 
 | | Mac | Windows |
@@ -40,6 +59,8 @@ config file: `npm run dev:windows -- --config test.json`, with `{"identifier":"c
 - Windows only shows scheduled notifications for an app it knows, and it knows Kaori by the app id on the
   Start menu shortcut the installer makes. It drops a reminder if the PC is off at that time and
   stays off for more than five minutes.
-- Sync: `src/hooks/useSync.ts`, with the rules in kaori-core's `src/sync/`. Screens that edit an entry call
+- Editing goes through `src/hooks/useDraft.ts`. Leaving an entry saves it, except when the app is closed. The
+  component using it needs a `key` per entry.
+- Sync: `src/hooks/useSync.ts`, with the rules in kaori-core's `src/sync/`. `useDraft` calls
   `useHoldSync`, so incoming changes can't replace a draft.
 - Planned work: [../kaori-app/docs/roadmap.md](../kaori-app/docs/roadmap.md).

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { isSameDay } from 'kaori-core';
 import { ChevronIcon } from '../../assets/icons';
+import { useDismiss } from '../../hooks/useDismiss';
 
 type Props = {
   value: Date | null;
@@ -53,15 +54,7 @@ export function DueDatePicker({ value, onChange }: Props) {
   });
   const containerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    }
-    if (open) document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [open]);
+  useDismiss(open, containerRef, () => setOpen(false));
 
   const year = displayMonth.getFullYear();
   const month = displayMonth.getMonth();
@@ -75,7 +68,7 @@ export function DueDatePicker({ value, onChange }: Props) {
   }, [year, month, value]);
 
   return (
-    <div className="relative" ref={containerRef}>
+    <div ref={containerRef}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -90,8 +83,9 @@ export function DueDatePicker({ value, onChange }: Props) {
         // Opens upward (bottom-full, not top-full): this component is only ever used
         // from TaskDetail's bottom edit toolbar, near the window's bottom edge — opening
         // downward clipped the calendar grid past the window with no way to reach it.
+        // It is placed on that toolbar, not on this button, so that it fits a narrow window.
         // max-height + overflow-y-auto is a safety net for short windows.
-        <div className="absolute bottom-full left-0 z-10 mb-2 max-h-[70vh] w-64 overflow-y-auto rounded-2xl border border-line2 bg-paper p-4 shadow-popup">
+        <div className="absolute bottom-full left-6 z-10 mb-2 max-h-[70vh] w-64 overflow-y-auto rounded-2xl border border-line2 bg-paper p-4 shadow-popup">
           <div className="mb-4 flex items-center justify-between">
             <button
               type="button"

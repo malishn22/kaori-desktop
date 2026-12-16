@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useDismiss } from '../hooks/useDismiss';
 
 type Props = {
   value: string | null; // 'HH:mm' 24h, or null = no reminder
@@ -209,15 +210,7 @@ export function ReminderTimePicker({ value, onChange }: Props) {
     wasOpen.current = open;
   }, [open, value]);
 
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    }
-    if (open) document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [open]);
+  useDismiss(open, containerRef, () => setOpen(false));
 
   function handleConfirm() {
     const hour = HOURS[hourIdx];
@@ -232,7 +225,7 @@ export function ReminderTimePicker({ value, onChange }: Props) {
   const minuteLabels = MINUTES.map((m) => String(m).padStart(2, '0'));
 
   return (
-    <div className="relative" ref={containerRef}>
+    <div ref={containerRef}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -242,7 +235,7 @@ export function ReminderTimePicker({ value, onChange }: Props) {
       </button>
 
       {open && (
-        <div className="absolute bottom-full left-0 z-10 mb-2 w-80 rounded-2xl border border-line2 bg-paper p-5 shadow-popup">
+        <div className="absolute bottom-full left-6 z-10 mb-2 w-80 rounded-2xl border border-line2 bg-paper p-5 shadow-popup">
           <p className="mb-3 text-center text-sm text-cream">pick a time</p>
 
           <div className="mb-4 flex items-center gap-2">

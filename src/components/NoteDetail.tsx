@@ -1,18 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Folder, Note, NoteKind } from 'kaori-core';
-import { KIND_COLORS, toggleCheckboxLine } from 'kaori-core';
+import { toggleCheckboxLine } from 'kaori-core';
+import { useDraft } from '../hooks/useDraft';
+import { DetailHeader } from './DetailHeader';
+import { EntryEditor, endOfLine } from './EntryEditor';
 import { FolderSelect } from './FolderSelect';
-import { KindSelector } from './KindSelector';
-import { FolderTag } from './FolderTag';
-import { KindSymbol } from './KindSymbol';
-import { NoteEditor, type NoteEditorHandle } from './NoteEditor';
-import { FormatToolbar } from './FormatToolbar';
 import { FormattedView } from './FormattedView';
-import { DetailMenu } from './DetailMenu';
-import { BarButton } from './BarButton';
-import { ChevronIcon, EditIcon, CheckIcon } from '../assets/icons';
-import { useDictation } from '../hooks/useDictation';
-import { useHoldSync } from '../hooks/useSync';
+import { KindSelector } from './KindSelector';
+import { noteMenu, type EntryActions } from './entryMenus';
 
 const PLACEHOLDERS: Record<NoteKind, string> = {
   note: "what's on your mind…",
@@ -20,206 +15,94 @@ const PLACEHOLDERS: Record<NoteKind, string> = {
   mood: 'how do you feel…',
 };
 
+type Draft = { text: string; folder: string | null; kind: NoteKind };
+
 type Props = {
-  note: Note | null; // null = creating a new note
+  note: Note | null; // null = a new note
+  /** For a new note: the folder and kind to start with, and text already typed. */
+  start: { folder?: string | null; kind?: NoteKind; text?: string };
   folders: Folder[];
-  onBack: () => void;
-  onCreate: (text: string, folderId: string | null, kind: NoteKind) => void | Promise<void>;
-  onSave: (id: string, patch: Partial<Pick<Note, 'text' | 'folder' | 'kind'>>) => void | Promise<void>;
-  onDelete: (id: string) => void | Promise<void>;
-  onPin: (id: string, pinned: boolean) => void | Promise<void>;
-  onArchive: (id: string, archived: boolean) => void | Promise<void>;
-  onConvert: (note: Note) => void | Promise<void>;
+  actions: EntryActions;
+  onClose: () => void;
+  onCreate: (draft: Draft) => Promise<void>;
+  /** Offered on a folder's page: make the new entry an action instead. */
+  onSwitchToAction?: (text: string, folder: string | null) => void;
 };
 
-// Screen-level component: owns the view/edit toggle (mirrors kaori-app's `editing`
-// state in app/note/[id].tsx). New notes open straight into edit mode; existing notes
-// open in view mode (rendered formatting, checkboxes tappable) with an edit button.
-export function NoteDetail({
-  note,
-  folders,
-  onBack,
-  onCreate,
-  onSave,
-  onDelete,
-  onPin,
-  onArchive,
-  onConvert,
-}: Props) {
-  const isNew = note === null;
-  const [mode, setMode] = useState<'view' | 'edit'>(isNew ? 'edit' : 'view');
-  useHoldSync(mode === 'edit' && !isNew);
-  const [draft, setDraft] = useState(note?.text ?? '');
-  const [draftFolderId, setDraftFolderId] = useState<string | null>(note?.folder ?? null);
-  const [draftKind, setDraftKind] = useState<NoteKind>('note'); // new notes only
-  const kind = note?.kind ?? 'note';
-  const folder = folders.find((f) => f.id === note?.folder);
-  const editorRef = useRef<NoteEditorHandle>(null);
-  const dictation = useDictation({
-    onTranscript: (transcript, isFinal) => editorRef.current?.updateDictation(transcript, isFinal),
+export function NoteDetail({ note, start, folders, actions, onClose, onCreate, onSwitchToAction }: Props) {
+  const [caret, setCaret] = useState<number>();
+  const { draft, update, editing, valid, confirming, edit, save, cancel, discard } = useDraft<Draft>({
+    isNew: note === null,
+    stored: {
+      text: note?.text ?? '',
+      folder: note ? note.folder : (start.folder ?? null),
+      kind: (note ? note.kind : start.kind) ?? 'note',
+    },
+    typed: start.text ? { text: start.text } : undefined,
+    isValid: (d) => d.text.trim() !== '',
+    onSave: (d, changes) => (note ? actions.updateNote(note.id, changes) : onCreate(d)),
+    onClose,
   });
-  // Safety net for unmounts that don't go through handleBack/handleSave below (e.g. the
-  // user switches sidebar sections mid-dictation, unmounting this screen directly) —
-  // read via a ref since an effect's cleanup with an empty dep array only ever sees the
-  // dictation object from the very first render otherwise.
-  const dictationRef = useRef(dictation);
-  dictationRef.current = dictation;
-  useEffect(() => {
-    return () => {
-      if (dictationRef.current.isListening) dictationRef.current.stop();
-    };
-  }, []);
+  const kind = note ? (note.kind ?? 'note') : draft.kind;
+  const folderId = editing ? draft.folder : note?.folder;
 
-  function handleMicToggle() {
-    if (dictation.isListening) {
-      dictation.stop();
-    } else {
-      editorRef.current?.beginDictation();
-      dictation.start();
-    }
-  }
-
-  function handleEditClick() {
-    setDraft(note!.text);
-    setDraftFolderId(note!.folder);
-    setMode('edit');
-  }
-
-  async function handleSave() {
-    if (!draft.trim()) return;
-    // Leaving edit mode without stopping left a still-running background dictation
-    // session bleeding its transcript into whatever got opened/created next.
-    if (dictation.isListening) dictation.stop();
-    if (isNew) {
-      await onCreate(draft, draftFolderId, draftKind);
-    } else {
-      await onSave(note.id, { text: draft, folder: draftFolderId });
-      setMode('view');
-    }
-  }
-
-  function handleBack() {
-    // Same leak as handleSave above — pressing back while dictating an existing note
-    // just flips mode to 'view' without unmounting, so the session must be stopped
-    // explicitly rather than relying on the unmount safety net.
-    if (dictation.isListening) dictation.stop();
-    if (isNew) {
-      onBack();
-    } else if (mode === 'edit') {
-      setMode('view'); // cancel edit, discard draft
-    } else {
-      onBack();
-    }
-  }
-
-  async function handleCheckboxToggle(lineIndex: number) {
-    if (isNew) return;
-    await onSave(note.id, { text: toggleCheckboxLine(note.text, lineIndex) });
+  function startEditing(line: number | null) {
+    setCaret(endOfLine(note?.text ?? '', line));
+    edit();
   }
 
   return (
-    <div className="relative flex h-full flex-col bg-bg text-ink">
-      <header className="flex items-center justify-between border-b border-line px-6 py-4">
-        <button
-          onClick={handleBack}
-          aria-label="back"
-          className="flex size-8 items-center justify-center rounded-lg text-ink3 transition-colors hover:bg-paper hover:text-ink active:opacity-70"
-        >
-          <ChevronIcon size={18} className="rotate-180" />
-        </button>
-        <div className="flex items-center gap-2">
-          {!isNew && mode === 'view' && (
-            <>
-              <button
-                onClick={handleEditClick}
-                aria-label="edit"
-                className="flex size-8 items-center justify-center rounded-lg text-ink3 transition-colors hover:bg-paper hover:text-ink active:opacity-70"
-              >
-                <EditIcon size={18} />
-              </button>
-              <DetailMenu
-                items={[
-                  {
-                    label: 'change kind',
-                    expand: (close) => (
-                      <KindSelector
-                        selected={kind}
-                        onSelect={(next) => {
-                          onSave(note.id, { kind: next });
-                          close();
-                        }}
-                      />
-                    ),
-                  },
-                  { label: note.pinned ? 'unpin' : 'pin', onClick: () => onPin(note.id, !note.pinned) },
-                  {
-                    label: note.archived ? 'unarchive' : 'archive',
-                    onClick: () => onArchive(note.id, !note.archived),
-                  },
-                  { label: 'convert to action', onClick: () => onConvert(note) },
-                  { label: 'delete', confirmLabel: 'tap again to confirm', onClick: () => onDelete(note.id) },
-                ]}
-              />
-            </>
-          )}
-        </div>
-      </header>
-
-      {mode === 'view' && !isNew ? (
-        <div className="flex-1 overflow-y-auto px-6 py-5">
-          <div className="mb-3 flex items-center gap-2 text-[13px]">
-            <KindSymbol kind={kind} />
-            <span style={{ color: KIND_COLORS[kind] }}>{kind}</span>
-            {folder && (
-              <span className="flex min-w-0 items-center gap-1.5 text-ink3">
-                <span className="opacity-40">·</span>
-                <FolderTag folder={folder} />
-              </span>
-            )}
+    <div className="flex h-full flex-col bg-bg text-ink">
+      <DetailHeader
+        kind={kind}
+        label={note ? kind : `new ${kind}`}
+        folder={folders.find((f) => f.id === folderId)}
+        editing={editing}
+        confirming={confirming}
+        onBack={onClose}
+        onCancel={cancel}
+        onEdit={() => startEditing(null)}
+        menu={note ? noteMenu(note, folders, actions) : []}
+      />
+      {note && !editing ? (
+        <div className="flex-1 overflow-y-auto">
+          <div className="max-w-[768px] px-6 py-5">
+            <FormattedView
+              text={note.text}
+              links={note.links}
+              onCheckboxToggle={(line) => actions.updateNote(note.id, { text: toggleCheckboxLine(note.text, line) })}
+              onEdit={startEditing}
+            />
+            <p className="mt-4 text-sm text-ink3">{wordCount(note.text)} words</p>
           </div>
-          <FormattedView text={note.text} links={note.links} onCheckboxToggle={handleCheckboxToggle} />
-          <p className="mt-4 text-sm text-ink3">{wordCount(note.text)} words</p>
         </div>
       ) : (
-        <>
-          {isNew && (
-            <div className="px-6 pt-5">
-              <KindSelector selected={draftKind} onSelect={setDraftKind} />
-            </div>
-          )}
-          <NoteEditor
-            ref={editorRef}
-            draft={draft}
-            onDraftChange={setDraft}
-            placeholder={PLACEHOLDERS[isNew ? draftKind : kind]}
-            autoFocus
-          />
-        </>
-      )}
-
-      {mode === 'edit' && (
-        <>
-          <FormatToolbar
-            onCheckbox={() => editorRef.current?.insertCheckbox()}
-            onDotted={() => editorRef.current?.insertDotted()}
-            onNumbered={() => editorRef.current?.insertNumbered()}
-            onStrikethrough={() => editorRef.current?.wrapStrikethrough()}
-            isListening={dictation.isListening}
-            onMicToggle={handleMicToggle}
-            isMicAvailable={dictation.isAvailable}
-          />
-          <div className="flex items-center justify-between gap-3 border-t border-line px-6 py-4">
-            <div>
-              <FolderSelect folders={folders} value={draftFolderId} onChange={setDraftFolderId} />
-            </div>
-            <BarButton
-              onClick={handleSave}
-              icon={<CheckIcon size={22} />}
-              disabled={!draft.trim()}
-              label="save"
-            />
-          </div>
-        </>
+        <EntryEditor
+          text={draft.text}
+          onTextChange={(text) => update({ text })}
+          placeholder={PLACEHOLDERS[kind]}
+          initialCaret={caret}
+          valid={valid}
+          onSave={save}
+          top={
+            !note && (
+              <KindSelector
+                selected={draft.kind}
+                withAction={onSwitchToAction !== undefined}
+                onSelect={(next) => {
+                  if (next !== 'action') {
+                    update({ kind: next });
+                  } else {
+                    discard();
+                    onSwitchToAction?.(draft.text, draft.folder);
+                  }
+                }}
+              />
+            )
+          }
+        >
+          <FolderSelect folders={folders} value={draft.folder} onChange={(folder) => update({ folder })} />
+        </EntryEditor>
       )}
     </div>
   );

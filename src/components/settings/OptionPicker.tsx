@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ChevronIcon } from '../../assets/icons';
+import { useDismiss } from '../../hooks/useDismiss';
 
 type Option<T extends string> = { value: T; label: string };
 
@@ -21,15 +22,7 @@ export function OptionPicker<T extends string>({ value, options, onChange, rende
   const containerRef = useRef<HTMLDivElement>(null);
   const current = options.find((o) => o.value === value);
 
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    }
-    if (open) document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [open]);
+  useDismiss(open, containerRef, () => setOpen(false));
 
   return (
     <div className="relative" ref={containerRef}>

@@ -44,7 +44,7 @@ function daysActive(notes: Note[]): number {
 
 // Flat screen (no route/sidebar-entry split — everything lives under one Settings nav
 // item), with an internal view toggle for the archived-items browser, same pattern
-// FoldersSection/TasksSection/etc. already use for list/detail switching.
+// FoldersSection uses for adding a folder.
 export function SettingsSection({
   settings,
   updateSettings,
@@ -99,7 +99,7 @@ export function SettingsSection({
   const activeFolders = folders.filter((f) => !f.archived);
 
   return (
-    <div className="h-full overflow-y-auto px-8 py-8">
+    <div className="h-full overflow-y-auto bg-bg px-8 py-8 [&>*]:max-w-[760px]">
       <h1 className="text-lg font-kalam font-bold text-cream">settings</h1>
       <Underline width={48} className="mb-6 mt-1 text-amber" />
 
