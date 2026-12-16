@@ -1,9 +1,10 @@
+import { useRef } from 'react';
 import type { Folder, Note, Task } from 'kaori-core';
-import { ChevronIcon, PlusIcon, BookmarkIcon } from '../../assets/icons';
+import { FolderIcon, GripIcon, PlusIcon, BookmarkIcon } from '../../assets/icons';
 import { Underline } from '../Underline';
 import { BarButton } from '../BarButton';
 import { EmptyState } from '../EmptyState';
-import { CARD_TILTS } from '../../constants/cardTilts';
+import { useDragReorder } from '../../hooks/useDragReorder';
 
 type Props = {
   folders: Folder[];
@@ -11,30 +12,28 @@ type Props = {
   tasks: Task[];
   onSelect: (id: string) => void;
   onNew: () => void;
-  onReorder: (orderedIds: string[]) => void;
+  onReorder: (orderedIds: string[]) => Promise<void>;
   onPin: (id: string, pinned: boolean) => void;
 };
 
 // Sorted by `order`, live-computed note/task counts (mirrors kaori-app's
 // app/(tabs)/projects.tsx — folder.count/updated aren't relied on for display there
-// either). Up/down buttons instead of drag-and-drop: no new dependency, works over the
-// existing reorderFolders(orderedIds) action unchanged, keyboard-accessible for free.
+// either). Archived folders are in settings → archived.
 export function FolderList({ folders, notes, tasks, onSelect, onNew, onReorder, onPin }: Props) {
-  const sorted = [...folders].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const active = folders.filter((f) => !f.archived).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const { ids, draggedId, rowProps } = useDragReorder(
+    active.map((f) => f.id),
+    scrollRef,
+    onReorder,
+  );
+  const sorted = ids.flatMap((id) => active.find((f) => f.id === id) ?? []);
 
   function counts(folderId: string): { notes: number; tasks: number } {
     return {
       notes: notes.filter((n) => n.folder === folderId && !n.archived).length,
       tasks: tasks.filter((t) => t.folder === folderId && !t.archived && !t.done).length,
     };
-  }
-
-  function move(index: number, dir: -1 | 1) {
-    const target = index + dir;
-    if (target < 0 || target >= sorted.length) return;
-    const next = [...sorted];
-    [next[index], next[target]] = [next[target], next[index]];
-    onReorder(next.map((f) => f.id));
   }
 
   return (
@@ -44,7 +43,7 @@ export function FolderList({ folders, notes, tasks, onSelect, onNew, onReorder, 
         <Underline width={40} className="mt-1 text-amber" />
       </header>
 
-      <div className="flex-1 overflow-y-auto">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto">
         {sorted.length === 0 ? (
           <EmptyState variant="folders" />
         ) : (
@@ -52,40 +51,35 @@ export function FolderList({ folders, notes, tasks, onSelect, onNew, onReorder, 
             {sorted.map((folder, i) => {
               const c = counts(folder.id);
               return (
-                <li key={folder.id} className="flex items-center gap-2 px-6 py-3">
-                  <div className="flex flex-col">
-                    <button
-                      disabled={i === 0}
-                      onClick={() => move(i, -1)}
-                      className="text-ink4 hover:text-ink disabled:opacity-20"
-                      aria-label="move up"
-                    >
-                      <ChevronIcon size={12} className="-rotate-90" />
-                    </button>
-                    <button
-                      disabled={i === sorted.length - 1}
-                      onClick={() => move(i, 1)}
-                      className="text-ink4 hover:text-ink disabled:opacity-20"
-                      aria-label="move down"
-                    >
-                      <ChevronIcon size={12} className="rotate-90" />
-                    </button>
-                  </div>
+                <li
+                  key={folder.id}
+                  {...rowProps(folder.id, i)}
+                  className={`flex select-none items-center ${
+                    folder.id === draggedId ? 'relative z-10 cursor-grabbing bg-paper2 shadow-card' : 'hover:bg-paper'
+                  }`}
+                >
                   <button
                     onClick={() => onSelect(folder.id)}
-                    style={{ transform: `rotate(${CARD_TILTS[i % CARD_TILTS.length]}deg)` }}
-                    className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-paper"
+                    aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                    className="flex min-w-0 flex-1 items-center gap-3 py-5 pl-6 pr-2 text-left"
                   >
-                    <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: folder.color }} />
-                    <span className="flex-1 truncate text-sm text-ink">{folder.name}</span>
-                    <span className="text-xs text-ink4">
+                    {/* Touch scrolls the list, except from the grip. */}
+                    <span className="shrink-0 cursor-grab touch-none text-ink4">
+                      <GripIcon size={16} />
+                    </span>
+                    <span className="shrink-0" style={{ color: folder.color }}>
+                      <FolderIcon size={18} className="stroke-2" />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm text-ink">{folder.name}</span>
+                    <span className="shrink-0 text-xs text-ink4">
                       {c.notes} notes · {c.tasks} actions
                     </span>
                   </button>
                   <button
+                    onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => onPin(folder.id, !folder.pinned)}
                     aria-label={folder.pinned ? 'unpin' : 'pin'}
-                    className={`flex shrink-0 items-center pl-1 transition-colors active:opacity-70 ${
+                    className={`flex shrink-0 items-center self-stretch pl-2 pr-6 transition-colors active:opacity-70 ${
                       folder.pinned ? 'text-amber' : 'text-ink4 hover:text-amber'
                     }`}
                   >

@@ -1,12 +1,12 @@
 import type { Folder, Note } from 'kaori-core';
 import { computeDisplayStrings } from 'kaori-core';
+import { FolderTag } from './FolderTag';
 import { KindSymbol } from './KindSymbol';
 import { PreviewText } from './PreviewText';
 import { Underline } from './Underline';
 import { BarButton } from './BarButton';
 import { EmptyState } from './EmptyState';
 import { PlusIcon, BookmarkIcon } from '../assets/icons';
-import { CARD_TILTS } from '../constants/cardTilts';
 
 type Props = {
   notes: Note[];
@@ -87,7 +87,7 @@ function NoteSection({
         </div>
       )}
       <ul className="divide-y divide-line">
-        {notes.map((note, i) => {
+        {notes.map((note) => {
           const folder = folders.find((f) => f.id === note.folder);
           // Not the stored strings: the phone writes "today" there.
           const { date, time } = computeDisplayStrings(note.createdAt);
@@ -95,7 +95,6 @@ function NoteSection({
             <li key={note.id} className="flex items-center hover:bg-paper">
               <button
                 onClick={() => onSelect(note.id)}
-                style={{ transform: `rotate(${CARD_TILTS[i % CARD_TILTS.length]}deg)` }}
                 className="flex min-w-0 flex-1 gap-3 py-3 pl-6 pr-2 text-left"
               >
                 <span className="mt-1">
@@ -107,16 +106,14 @@ function NoteSection({
                   ) : (
                     <p className="text-sm text-ink4">empty note</p>
                   )}
-                  <p className="mt-1 text-xs text-ink4">
-                    {date} · {time}
+                  <p className="mt-1 flex items-center gap-1 text-xs text-ink4">
+                    <span className="shrink-0">
+                      {date} · {time}
+                    </span>
                     {folder && (
                       <>
-                        {' · '}
-                        <span
-                          className="mr-1 inline-block size-[7px] rounded-full"
-                          style={{ backgroundColor: folder.color }}
-                        />
-                        {folder.name}
+                        <span>·</span>
+                        <FolderTag folder={folder} />
                       </>
                     )}
                   </p>

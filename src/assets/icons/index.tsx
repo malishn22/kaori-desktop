@@ -14,6 +14,7 @@ import ChevSvg from './chev.svg?react';
 import PlusSvg from './plus.svg?react';
 import MicSvg from './mic.svg?react';
 import MoreSvg from './more.svg?react';
+import GripSvg from './grip.svg?react';
 
 // Mirrors kaori-app's assets/icons/index.tsx icon(SvgComponent, defaultSize) factory,
 // adapted for DOM SVG: instead of react-native-svg's special `color` prop, these accept
@@ -42,6 +43,7 @@ export const ChevronIcon = icon(ChevSvg, 18);
 export const PlusIcon = icon(PlusSvg, 18);
 export const MicIcon = icon(MicSvg, 20);
 export const MoreIcon = icon(MoreSvg, 20);
+export const GripIcon = icon(GripSvg, 16);
 
 // Not built through the icon() factory like the others above — needs a `filled` prop
 // (solid amber when pinned vs. outline otherwise), mirroring kaori-app's

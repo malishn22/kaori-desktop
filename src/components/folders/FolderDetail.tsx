@@ -5,7 +5,7 @@ import { KindSymbol } from '../KindSymbol';
 import { PreviewText } from '../PreviewText';
 import { DetailMenu } from '../DetailMenu';
 import { BarButton } from '../BarButton';
-import { ChevronIcon, CheckIcon } from '../../assets/icons';
+import { ChevronIcon, CheckIcon, FolderIcon } from '../../assets/icons';
 import { useHoldSync } from '../../hooks/useSync';
 import { FOLDER_COLORS } from '../../constants/folderColors';
 
@@ -84,7 +84,9 @@ export function FolderDetail({
 
       <div className="flex-1 overflow-y-auto px-6 py-5">
         <div className="mb-5 flex items-center gap-3">
-          <span className="size-4 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+          <span className="shrink-0" style={{ color }}>
+            <FolderIcon size={20} className="stroke-2" />
+          </span>
           <input
             value={name}
             onFocus={() => {

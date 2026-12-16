@@ -6,7 +6,6 @@ import { Underline } from '../Underline';
 import { BarButton } from '../BarButton';
 import { EmptyState } from '../EmptyState';
 import { PlusIcon, BookmarkIcon } from '../../assets/icons';
-import { CARD_TILTS } from '../../constants/cardTilts';
 
 type Props = {
   routines: Routine[];
@@ -117,14 +116,11 @@ function RoutineSection({
         <Underline width={26} className="mt-0.5 text-amber" />
       </div>
       <ul className="divide-y divide-line">
-        {routines.map((routine, i) => {
+        {routines.map((routine) => {
           const doneToday = !!routine.completions[key];
           return (
             <li key={routine.id} className={routine.active ? '' : 'opacity-50'}>
-              <div
-                style={{ transform: `rotate(${CARD_TILTS[i % CARD_TILTS.length]}deg)` }}
-                className="flex w-full items-center gap-3 px-6 py-3 hover:bg-paper"
-              >
+              <div className="flex w-full items-center gap-3 px-6 py-3 hover:bg-paper">
                 <button
                   onClick={() => onToggleDone(routine.id, routine.completions)}
                   className={`flex size-5 shrink-0 items-center justify-center rounded-full border-[1.5px] ${

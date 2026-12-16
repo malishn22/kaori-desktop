@@ -1,11 +1,11 @@
 import type { Task, Folder } from 'kaori-core';
+import { FolderTag } from '../FolderTag';
 import { KindSymbol } from '../KindSymbol';
 import { PreviewText } from '../PreviewText';
 import { Underline } from '../Underline';
 import { BarButton } from '../BarButton';
 import { EmptyState } from '../EmptyState';
 import { PlusIcon, BookmarkIcon } from '../../assets/icons';
-import { CARD_TILTS } from '../../constants/cardTilts';
 
 type Props = {
   tasks: Task[];
@@ -22,10 +22,6 @@ export function TaskList({ tasks, folders, onSelect, onNew, onPin }: Props) {
   const pinned = visible.filter((t) => t.pinned);
   const unpinned = visible.filter((t) => !t.pinned);
 
-  function folderColor(id: string | null): string | undefined {
-    return id ? folders.find((f) => f.id === id)?.color : undefined;
-  }
-
   return (
     <div className="flex h-full flex-col bg-bg text-ink">
       <header className="border-b border-line px-6 py-4">
@@ -39,7 +35,7 @@ export function TaskList({ tasks, folders, onSelect, onNew, onPin }: Props) {
         ) : (
           <>
             {pinned.length > 0 && (
-              <TaskSection title="pinned" tasks={pinned} onSelect={onSelect} onPin={onPin} folderColor={folderColor} />
+              <TaskSection title="pinned" tasks={pinned} onSelect={onSelect} onPin={onPin} folders={folders} />
             )}
             {unpinned.length > 0 && (
               <TaskSection
@@ -47,7 +43,7 @@ export function TaskList({ tasks, folders, onSelect, onNew, onPin }: Props) {
                 tasks={unpinned}
                 onSelect={onSelect}
                 onPin={onPin}
-                folderColor={folderColor}
+                folders={folders}
               />
             )}
           </>
@@ -66,13 +62,13 @@ function TaskSection({
   tasks,
   onSelect,
   onPin,
-  folderColor,
+  folders,
 }: {
   title?: string;
   tasks: Task[];
   onSelect: (id: string) => void;
   onPin: (id: string, pinned: boolean) => void;
-  folderColor: (id: string | null) => string | undefined;
+  folders: Folder[];
 }) {
   return (
     <div>
@@ -83,44 +79,48 @@ function TaskSection({
         </div>
       )}
       <ul className="divide-y divide-line">
-        {tasks.map((task, i) => (
-          <li key={task.id} className="flex items-center hover:bg-paper">
-            <button
-              onClick={() => onSelect(task.id)}
-              style={{ transform: `rotate(${CARD_TILTS[i % CARD_TILTS.length]}deg)` }}
-              className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-6 pr-2 text-left"
-            >
-              <KindSymbol kind="action" />
-              {task.folder && (
-                <span
-                  className="size-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: folderColor(task.folder) }}
-                />
-              )}
-              <div className="min-w-0 flex-1">
-                {task.title.trim() ? (
-                  <PreviewText text={task.title} links={task.links} maxLines={1} className="text-sm text-ink" />
-                ) : (
-                  <p className="text-sm text-ink4">untitled action</p>
-                )}
-                {task.dueDate && (
-                  <p className="mt-1 text-xs text-ink4">
-                    due {new Date(task.dueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                  </p>
-                )}
-              </div>
-            </button>
-            <button
-              onClick={() => onPin(task.id, !task.pinned)}
-              aria-label={task.pinned ? 'unpin' : 'pin'}
-              className={`flex shrink-0 items-center pl-2 pr-6 transition-colors active:opacity-70 ${
-                task.pinned ? 'text-amber' : 'text-ink4 hover:text-amber'
-              }`}
-            >
-              <BookmarkIcon size={15} filled={task.pinned} />
-            </button>
-          </li>
-        ))}
+        {tasks.map((task) => {
+          const folder = folders.find((f) => f.id === task.folder);
+          return (
+            <li key={task.id} className="flex items-center hover:bg-paper">
+              <button
+                onClick={() => onSelect(task.id)}
+                className="flex min-w-0 flex-1 gap-3 py-3 pl-6 pr-2 text-left"
+              >
+                <span className="mt-[3px]">
+                  <KindSymbol kind="action" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  {task.title.trim() ? (
+                    <PreviewText text={task.title} links={task.links} maxLines={1} className="text-sm text-ink" />
+                  ) : (
+                    <p className="text-sm text-ink4">untitled action</p>
+                  )}
+                  {(task.dueDate || folder) && (
+                    <p className="mt-1 flex items-center gap-1 text-xs text-ink4">
+                      {task.dueDate && (
+                        <span className="shrink-0">
+                          due {new Date(task.dueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                        </span>
+                      )}
+                      {task.dueDate && folder && <span>·</span>}
+                      {folder && <FolderTag folder={folder} />}
+                    </p>
+                  )}
+                </div>
+              </button>
+              <button
+                onClick={() => onPin(task.id, !task.pinned)}
+                aria-label={task.pinned ? 'unpin' : 'pin'}
+                className={`flex shrink-0 items-center pl-2 pr-6 transition-colors active:opacity-70 ${
+                  task.pinned ? 'text-amber' : 'text-ink4 hover:text-amber'
+                }`}
+              >
+                <BookmarkIcon size={15} filled={task.pinned} />
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

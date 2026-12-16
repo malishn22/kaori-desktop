@@ -3,6 +3,7 @@ import type { Folder, Note, NoteKind } from 'kaori-core';
 import { KIND_COLORS, toggleCheckboxLine } from 'kaori-core';
 import { FolderSelect } from './FolderSelect';
 import { KindSelector } from './KindSelector';
+import { FolderTag } from './FolderTag';
 import { KindSymbol } from './KindSymbol';
 import { NoteEditor, type NoteEditorHandle } from './NoteEditor';
 import { FormatToolbar } from './FormatToolbar';
@@ -170,10 +171,9 @@ export function NoteDetail({
             <KindSymbol kind={kind} />
             <span style={{ color: KIND_COLORS[kind] }}>{kind}</span>
             {folder && (
-              <span className="flex items-center gap-1.5 text-ink3">
+              <span className="flex min-w-0 items-center gap-1.5 text-ink3">
                 <span className="opacity-40">·</span>
-                <span className="size-[7px] rounded-full" style={{ backgroundColor: folder.color }} />
-                {folder.name}
+                <FolderTag folder={folder} />
               </span>
             )}
           </div>
