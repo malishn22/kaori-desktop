@@ -6,9 +6,10 @@ import { dateKey, nextOccurrence } from 'kaori-core';
 // utils/notifications.ts does. useReminders calls these; nothing else schedules anything.
 //
 // Ids come from the item, so a reminder can be replaced or cancelled without remembering it.
+// Windows takes at most 63 characters.
 const taskReminderId = (id: string) => `task-${id}`;
-const routineReminderId = (id: string, day: number) => `routine-${id}-${day}`;
-const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+const routineReminderPrefix = (id: string) => `routine-${id}:`;
+const ROUTINE_WEEKS = 4;
 
 // Every change runs here, one at a time and in order. Side by side, a cancel could finish
 // before the schedule it was meant to undo.
@@ -34,16 +35,25 @@ async function scheduleTask(task: Task): Promise<void> {
   await schedule(taskReminderId(task.id), 'Action Reminder', task.title, new Date(task.reminderAt));
 }
 
-// The OS only offers one-shot reminders here, so each weekday gets its next occurrence,
-// skipping a day already ticked done. useReminders renews them every day.
+// The OS only offers one-shot reminders here, so each weekday gets its next few occurrences,
+// skipping a day already ticked done. useReminders renews them on launch and every day; the
+// weeks ahead are for when Kaori stays closed.
 async function scheduleRoutine(routine: Routine): Promise<void> {
   if (!routine.active || routine.archived || !routine.reminderTime) return;
   const [hour, minute] = routine.reminderTime.split(':').map(Number);
-  for (const day of routine.daysOfWeek) {
-    const at = nextOccurrence(day, hour, minute);
-    if (routine.completions[dateKey(at)]) at.setDate(at.getDate() + 7);
-    await schedule(routineReminderId(routine.id, day), 'Routine Reminder', routine.title, at);
+  for (let week = 0; week < ROUTINE_WEEKS; week++) {
+    for (const day of routine.daysOfWeek) {
+      const at = nextOccurrence(day, hour, minute);
+      at.setDate(at.getDate() + week * 7);
+      if (routine.completions[dateKey(at)]) continue;
+      const id = `${routineReminderPrefix(routine.id)}${day}:${week}`;
+      await schedule(id, 'Routine Reminder', routine.title, at);
+    }
   }
+}
+
+async function cancelRoutine(routine: Routine): Promise<void> {
+  await cancelPending((id) => id.startsWith(routineReminderPrefix(routine.id)));
 }
 
 /** Calls `update` for each item that is new or differs in `key`, and `remove` for each gone. */
@@ -82,9 +92,6 @@ export function syncTaskReminders(before: Task[], after: Task[]) {
 /** Bring the reminders of every routine that changed in line with it. */
 export function syncRoutineReminders(before: Routine[], after: Routine[]) {
   const today = dateKey();
-  const cancelDays = async (routine: Routine) => {
-    for (const day of ALL_DAYS) await cancel(routineReminderId(routine.id, day));
-  };
   diff(
     before,
     after,
@@ -92,19 +99,20 @@ export function syncRoutineReminders(before: Routine[], after: Routine[]) {
       JSON.stringify([r.title, r.daysOfWeek, r.reminderTime, r.active, !!r.archived, !!r.completions[today]]),
     (routine) =>
       enqueue(async () => {
-        await cancelDays(routine);
+        await cancelRoutine(routine);
         await scheduleRoutine(routine);
       }),
-    (routine) => enqueue(() => cancelDays(routine)),
+    (routine) => enqueue(() => cancelRoutine(routine)),
   );
 }
 
-async function cancelPending(): Promise<void> {
-  for (const id of await invoke<string[]>('list_pending_reminder_ids')) await cancel(id);
+async function cancelPending(matches: (id: string) => boolean = () => true): Promise<void> {
+  const ids = await invoke<string[]>('list_pending_reminder_ids');
+  for (const id of ids.filter(matches)) await cancel(id);
 }
 
 export function cancelAllReminders(): Promise<void> {
-  return enqueue(cancelPending);
+  return enqueue(() => cancelPending());
 }
 
 /**

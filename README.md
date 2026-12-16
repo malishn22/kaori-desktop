@@ -24,7 +24,7 @@ config file: `npm run dev:windows -- --config test.json`, with `{"identifier":"c
 
 | | Mac | Windows |
 | --- | --- | --- |
-| Reminders | Handed to the system; fire even when Kaori is closed | Fire only while Kaori is open |
+| Reminders | Handed to the system; fire even when Kaori is closed | The same, once installed with the installer. A dev run that was never installed only fires them while it is open |
 | Dictation | Yes | No, the microphone button is hidden |
 | Menu bar | Yes | None |
 
@@ -35,4 +35,9 @@ config file: `npm run dev:windows -- --config test.json`, with `{"identifier":"c
 - Database migrations in `src-tauri/src/lib.rs` are add-only. Never edit or remove a shipped one, or
   existing databases won't open.
 - Reminders follow the data through one effect, `src/hooks/useReminders.ts`. Nothing else schedules any.
+- Routines are scheduled four weeks ahead and renewed every time Kaori opens, so they stop if it stays
+  closed for longer than that.
+- Windows only shows scheduled notifications for an app it knows, and it knows Kaori by the app id on the
+  Start menu shortcut the installer makes. It drops a reminder if the PC is off at that time and
+  stays off for more than five minutes.
 - Planned work: [../kaori-app/docs/roadmap.md](../kaori-app/docs/roadmap.md).

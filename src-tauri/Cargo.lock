@@ -2186,6 +2186,7 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-opener",
  "tauri-plugin-sql",
+ "windows 0.62.2",
 ]
 
 [[package]]
