@@ -1,12 +1,13 @@
 import { useState } from 'react';
 
-type Limits = { initial: number; min: number; max: number };
+/** `initial` is null for a pane whose width comes from its styles until it is resized. */
+type Limits = { initial: number | null; min: number; max: number };
 
 /** The width of a pane the user can resize. Remembered on this computer; it isn't synced. */
 export function usePaneWidth(name: string, { initial, min, max }: Limits) {
   const key = `pane-width:${name}`;
   const clamp = (width: number) => Math.round(Math.min(max, Math.max(min, width)));
-  const [width, setWidth] = useState(() => {
+  const [width, setWidth] = useState<number | null>(() => {
     const stored = Number(localStorage.getItem(key));
     return stored ? clamp(stored) : initial;
   });

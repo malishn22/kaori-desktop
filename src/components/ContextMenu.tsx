@@ -5,13 +5,12 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type MouseEvent,
   type ReactNode,
 } from 'react';
 import { useDismiss } from '../hooks/useDismiss';
 import { MenuItems, type MenuItem } from './MenuItems';
 
-type OpenMenu = (e: MouseEvent, items: MenuItem[]) => void;
+type OpenMenu = (e: { clientX: number; clientY: number; preventDefault: () => void }, items: MenuItem[]) => void;
 type Menu = { id: number; x: number; y: number; items: MenuItem[] };
 
 const MARGIN = 8; // px kept free between the menu and the window's edge

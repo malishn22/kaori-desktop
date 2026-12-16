@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { isSameDay } from 'kaori-core';
 import { ChevronIcon } from '../../assets/icons';
-import { useDismiss } from '../../hooks/useDismiss';
+import { Popover } from '../Popover';
 
 type Props = {
   value: Date | null;
@@ -52,9 +52,7 @@ export function DueDatePicker({ value, onChange }: Props) {
     const d = value ?? new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useDismiss(open, containerRef, () => setOpen(false));
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   const year = displayMonth.getFullYear();
   const month = displayMonth.getMonth();
@@ -68,11 +66,12 @@ export function DueDatePicker({ value, onChange }: Props) {
   }, [year, month, value]);
 
   return (
-    <div ref={containerRef}>
+    <div>
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="rounded-lg border border-line2 px-3 py-1.5 text-sm text-ink hover:bg-paper"
+        className="whitespace-nowrap rounded-lg border border-line2 px-2.5 py-1 text-xs leading-4 text-ink2 hover:bg-paper2"
       >
         {value
           ? value.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
@@ -80,12 +79,7 @@ export function DueDatePicker({ value, onChange }: Props) {
       </button>
 
       {open && (
-        // Opens upward (bottom-full, not top-full): this component is only ever used
-        // from TaskDetail's bottom edit toolbar, near the window's bottom edge — opening
-        // downward clipped the calendar grid past the window with no way to reach it.
-        // It is placed on that toolbar, not on this button, so that it fits a narrow window.
-        // max-height + overflow-y-auto is a safety net for short windows.
-        <div className="absolute bottom-full left-6 z-10 mb-2 max-h-[70vh] w-64 overflow-y-auto rounded-2xl border border-line2 bg-paper p-4 shadow-popup">
+        <Popover anchor={buttonRef} onClose={() => setOpen(false)} className="w-64 p-4">
           <div className="mb-4 flex items-center justify-between">
             <button
               type="button"
@@ -158,7 +152,7 @@ export function DueDatePicker({ value, onChange }: Props) {
               clear
             </button>
           )}
-        </div>
+        </Popover>
       )}
     </div>
   );

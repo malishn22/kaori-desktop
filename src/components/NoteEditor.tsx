@@ -6,6 +6,7 @@ import {
   wrapStrikethrough,
   replaceRange,
 } from 'kaori-core';
+import { GrowingTextarea } from './GrowingTextarea';
 
 export type NoteEditorHandle = {
   insertCheckbox: () => void;
@@ -131,7 +132,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
   }
 
   return (
-    <textarea
+    <GrowingTextarea
       ref={textareaRef}
       value={draft}
       onChange={(e) => {
@@ -140,7 +141,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
       }}
       onSelect={(e) => trackSelection(e.currentTarget)}
       placeholder={placeholder}
-      className="w-full max-w-[768px] flex-1 resize-none bg-transparent px-6 py-5 text-[20px] leading-[28px] tracking-[0.1px] text-ink outline-none placeholder:text-ink4"
+      className="min-w-0 flex-1"
     />
   );
 });

@@ -1,14 +1,23 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
-/** Close a popover on a click outside `ref`, or on Escape, which then does nothing else. */
-export function useDismiss(open: boolean, ref: RefObject<HTMLElement | null>, close: () => void) {
+/**
+ * Close a popover on a click outside `ref`, or on Escape, which then does nothing else. The `anchor`
+ * is the button that opened it, which closes it by itself.
+ */
+export function useDismiss(
+  open: boolean,
+  ref: RefObject<HTMLElement | null>,
+  close: () => void,
+  anchor?: RefObject<HTMLElement | null>,
+) {
   const latest = useRef(close);
   latest.current = close;
 
   useEffect(() => {
     if (!open) return;
     function onMouseDown(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) latest.current();
+      const target = e.target as Node;
+      if (ref.current && !ref.current.contains(target) && !anchor?.current?.contains(target)) latest.current();
     }
     function onKey(e: KeyboardEvent) {
       if (e.key !== 'Escape') return;
@@ -22,5 +31,5 @@ export function useDismiss(open: boolean, ref: RefObject<HTMLElement | null>, cl
       document.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('keydown', onKey, true);
     };
-  }, [open, ref]);
+  }, [open, ref, anchor]);
 }

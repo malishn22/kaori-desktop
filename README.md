@@ -20,24 +20,32 @@ do nothing.
 **Dev runs use your real data.** To try something on separate data, pass another identifier in a
 config file: `npm run dev:windows -- --config test.json`, with `{"identifier":"com.kaori.desktop.test"}` in it.
 
+## How it is laid out
+
+The sidebar says where you are: everything, unsorted (entries without a folder), routines, or a folder. Each
+is a page with actions on the left and notes on the right, read and edited in place. There is no separate
+screen for an entry, unlike on the phone.
+
+- The line at the top of a column adds an entry there.
+- A click on an entry edits it, and a click somewhere else saves it.
+- Entries can be dragged onto a folder, or onto "unsorted". Folders are dragged into order.
+- Ctrl+click and Shift+click select several, to move, archive, delete or drag them together.
+- The lines between the panes can be dragged; a double click resets them. Widths are kept per computer.
+
 ## Shortcuts
 
 Ctrl is Cmd on the Mac.
 
 | Keys | What they do |
 | --- | --- |
-| Ctrl+N | New entry of the section, or in the open folder |
-| Ctrl+S, Ctrl+Enter | Save |
-| Enter | Edit the open entry |
-| Esc | Close a menu, else cancel editing, else close the entry |
+| Ctrl+N / Ctrl+Shift+N | Add a note / an action (on the routines page, Ctrl+N adds a routine) |
+| Enter, Shift+Enter | In the line to add: add it, start a new line |
 | Up / Down | Previous / next entry |
-| Ctrl+1 to Ctrl+4 | Notes, actions, routines, folders |
-| Alt+Up / Alt+Down | Move a folder on the folders page |
-
-Notes and actions can be dragged onto a folder in the sidebar.
-
-The lines next to the sidebar and the list can be dragged; a double click resets them. The widths are
-kept per computer.
+| Enter, Space, Delete | Edit the entry, tick it, archive it |
+| Ctrl+S, Ctrl+Enter | Save |
+| Esc | Close a menu, else cancel editing, else stop selecting |
+| Ctrl+1, 2, 3 | Everything, unsorted, routines |
+| Alt+Up / Alt+Down | Move the folder that has the focus |
 
 ## Windows and Mac differences
 
@@ -59,8 +67,8 @@ kept per computer.
 - Windows only shows scheduled notifications for an app it knows, and it knows Kaori by the app id on the
   Start menu shortcut the installer makes. It drops a reminder if the PC is off at that time and
   stays off for more than five minutes.
-- Editing goes through `src/hooks/useDraft.ts`. Leaving an entry saves it, except when the app is closed. The
-  component using it needs a `key` per entry.
+- Editing goes through `src/hooks/useDraft.ts`. Whatever takes an editor away saves it, except closing the app.
+  What is being edited or selected is in `src/hooks/useEntryState.tsx`.
 - Sync: `src/hooks/useSync.ts`, with the rules in kaori-core's `src/sync/`. `useDraft` calls
   `useHoldSync`, so incoming changes can't replace a draft.
 - Planned work: [../kaori-app/docs/roadmap.md](../kaori-app/docs/roadmap.md).

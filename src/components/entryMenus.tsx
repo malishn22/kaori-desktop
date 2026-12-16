@@ -5,23 +5,26 @@ import type { useNotes } from '../hooks/useNotes';
 import type { useRoutines } from '../hooks/useRoutines';
 import type { useTasks } from '../hooks/useTasks';
 import { useHoldSync } from '../hooks/useSync';
-import { FolderIcon } from '../assets/icons';
+import { FolderChoice } from './FolderChoice';
 import { KindSelector } from './KindSelector';
 import { FolderColorPicker } from './folders/FolderColorPicker';
 import type { MenuItem } from './MenuItems';
 
 /** Everything that can be done to an entry or a folder. Made once, in App.tsx. */
-export type EntryActions = Pick<ReturnType<typeof useNotes>, 'updateNote' | 'pinNote' | 'archiveNote' | 'deleteNote'> &
-  Pick<ReturnType<typeof useTasks>, 'updateTask' | 'pinTask' | 'archiveTask' | 'deleteTask'> &
+export type EntryActions = Pick<ReturnType<typeof useNotes>, 'addNote' | 'updateNote' | 'pinNote' | 'deleteNote'> &
+  Pick<ReturnType<typeof useTasks>, 'addTask' | 'updateTask' | 'pinTask' | 'deleteTask'> &
   Pick<
     ReturnType<typeof useRoutines>,
-    'updateRoutine' | 'pinRoutine' | 'archiveRoutine' | 'deleteRoutine' | 'toggleRoutineDone'
+    'addRoutine' | 'updateRoutine' | 'pinRoutine' | 'deleteRoutine' | 'toggleRoutineDone'
   > &
   Pick<
     ReturnType<typeof useFolders>,
-    'renameFolder' | 'updateFolderColor' | 'pinFolder' | 'archiveFolder' | 'deleteFolder'
+    'renameFolder' | 'updateFolderColor' | 'archiveFolder' | 'deleteFolder'
   > & {
-    /** Finish an action. It can be undone for a few seconds. */
+    /** Archive, or finish an action. These can be undone for a few seconds. */
+    archiveNote: (id: string) => Promise<void>;
+    archiveTask: (id: string) => Promise<void>;
+    archiveRoutine: (id: string) => Promise<void>;
     toggleTask: (task: Task) => Promise<void>;
     convertNote: (note: Note) => Promise<void>;
     convertTask: (task: Task) => Promise<void>;
@@ -29,37 +32,31 @@ export type EntryActions = Pick<ReturnType<typeof useNotes>, 'updateNote' | 'pin
 
 const CONFIRM = 'click again to confirm';
 
-function moveItem(current: string | null, folders: Folder[], onMove: (folderId: string | null) => void): MenuItem[] {
-  const options = folders.filter((f) => !f.archived);
-  if (options.length === 0) return [];
+function moveItem(current: string | null, folders: Folder[], onMove: (folder: string | null) => void): MenuItem[] {
+  if (!folders.some((f) => !f.archived)) return [];
   return [
     {
       label: 'move to folder',
       expand: (close) => (
-        <div className="-mx-2 max-h-56 overflow-y-auto">
-          {[null, ...options].map((folder) => (
-            <button
-              key={folder?.id ?? ''}
-              type="button"
-              onClick={() => {
-                onMove(folder?.id ?? null);
-                close();
-              }}
-              className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-paper2 ${
-                current === (folder?.id ?? null) ? 'text-amber' : 'text-ink2'
-              }`}
-            >
-              <span className="shrink-0" style={{ color: folder?.color }}>
-                {folder ? <FolderIcon size={14} className="stroke-2" /> : <span className="block w-3.5" />}
-              </span>
-              <span className="truncate">{folder?.name ?? 'no folder'}</span>
-            </button>
-          ))}
+        <div className="-mx-2">
+          <FolderChoice
+            folders={folders}
+            current={current}
+            onChoose={(folder) => {
+              onMove(folder);
+              close();
+            }}
+          />
         </div>
       ),
     },
   ];
 }
+
+const copyItem = (text: string): MenuItem => ({
+  label: 'copy text',
+  onClick: () => void navigator.clipboard.writeText(text),
+});
 
 export function noteMenu(note: Note, folders: Folder[], actions: EntryActions): MenuItem[] {
   return [
@@ -70,15 +67,16 @@ export function noteMenu(note: Note, folders: Folder[], actions: EntryActions): 
         <KindSelector
           selected={note.kind ?? 'note'}
           onSelect={(kind) => {
-            if (kind !== 'action') actions.updateNote(note.id, { kind });
+            actions.updateNote(note.id, { kind });
             close();
           }}
         />
       ),
     },
     ...moveItem(note.folder, folders, (folder) => actions.updateNote(note.id, { folder })),
+    copyItem(note.text),
     { label: 'convert to action', onClick: () => actions.convertNote(note) },
-    { label: 'archive', onClick: () => actions.archiveNote(note.id, true) },
+    { label: 'archive', onClick: () => actions.archiveNote(note.id) },
     { label: 'delete', confirmLabel: CONFIRM, onClick: () => actions.deleteNote(note.id) },
   ];
 }
@@ -91,8 +89,9 @@ export function taskMenu(task: Task, folders: Folder[], actions: EntryActions): 
       ? [{ label: 'mute reminder', onClick: () => actions.updateTask(task.id, { reminderAt: null }) }]
       : []),
     ...moveItem(task.folder, folders, (folder) => actions.updateTask(task.id, { folder })),
+    copyItem(task.title),
     { label: 'convert to note', onClick: () => actions.convertTask(task) },
-    { label: 'archive', onClick: () => actions.archiveTask(task.id, true) },
+    { label: 'archive', onClick: () => actions.archiveTask(task.id) },
     { label: 'delete', confirmLabel: CONFIRM, onClick: () => actions.deleteTask(task.id) },
   ];
 }
@@ -107,7 +106,7 @@ export function routineMenu(routine: Routine, actions: EntryActions): MenuItem[]
     ...(routine.reminderTime
       ? [{ label: 'mute reminder', onClick: () => actions.updateRoutine(routine.id, { reminderTime: null }) }]
       : []),
-    { label: 'archive', onClick: () => actions.archiveRoutine(routine.id, true) },
+    { label: 'archive', onClick: () => actions.archiveRoutine(routine.id) },
     { label: 'delete', confirmLabel: CONFIRM, onClick: () => actions.deleteRoutine(routine.id) },
   ];
 }
@@ -138,7 +137,6 @@ export function folderMenu(folder: Folder, actions: EntryActions): MenuItem[] {
         />
       ),
     },
-    { label: folder.pinned ? 'unpin' : 'pin', onClick: () => actions.pinFolder(folder.id, !folder.pinned) },
     { label: 'archive', onClick: () => actions.archiveFolder(folder.id, true) },
     { label: 'delete folder', confirmLabel: CONFIRM, onClick: () => actions.deleteFolder(folder.id) },
   ];

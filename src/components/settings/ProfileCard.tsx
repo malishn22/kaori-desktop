@@ -18,7 +18,7 @@ type Props = {
 
 // Desktop equivalent of kaori-app's ProfileCard.tsx + profile.tsx's inline-edit name
 // field. Mobile uses a dedicated useInlineEdit hook for this; no such hook exists here,
-// so this follows NoteDetail.tsx's plain view/edit mode-toggle convention instead —
+// so this is a plain view/edit mode toggle instead —
 // same amount of machinery, no new shared abstraction needed for one field.
 export function ProfileCard({ profile, updateName, stats }: Props) {
   const [mode, setMode] = useState<'view' | 'edit'>('view');

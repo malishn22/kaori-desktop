@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 
 export type MenuItem = {
   label: string;
+  icon?: ReactNode;
   onClick?: () => void;
   // Shown under the row when it is clicked, instead of firing onClick. `close` shuts the menu.
   expand?: (close: () => void) => ReactNode;
@@ -9,7 +10,7 @@ export type MenuItem = {
   confirmLabel?: string;
 };
 
-// The rows of a menu, the same in the "more" menu of an entry and in the right-click menu.
+// The rows of a menu.
 export function MenuItems({ items, close }: { items: MenuItem[]; close: () => void }) {
   const [confirmingIndex, setConfirmingIndex] = useState<number | null>(null);
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
@@ -36,9 +37,10 @@ export function MenuItems({ items, close }: { items: MenuItem[]; close: () => vo
             <button
               type="button"
               onClick={() => handleClick(item, i)}
-              className="block w-full px-4 py-2.5 text-left text-sm transition-colors hover:bg-paper2 active:opacity-70"
+              className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm transition-colors hover:bg-paper2 active:opacity-70"
               style={confirming ? { color: '#c97060' } : undefined}
             >
+              {item.icon}
               <span className={confirming ? '' : 'text-ink2'}>{confirming ? item.confirmLabel : item.label}</span>
             </button>
             {item.expand && expandedIndex === i && <div className="px-4 pb-3 pt-1">{item.expand(close)}</div>}

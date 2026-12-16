@@ -13,7 +13,7 @@ export function WeekdaySelector({ selected, onToggle, onSetAll }: Props) {
   const isDaily = selected.length === 7;
 
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-1">
       <Chip active={isDaily} onClick={() => onSetAll(isDaily ? [] : WEEK_ORDER)}>
         daily
       </Chip>
@@ -39,7 +39,7 @@ function Chip({
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-full border px-3 py-1 text-sm ${
+      className={`rounded-full border px-2 py-1 text-xs leading-4 ${
         active ? 'border-amber/40 bg-amber/20 text-amber' : 'border-line2 text-ink2 hover:text-ink'
       }`}
     >

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useDismiss } from '../hooks/useDismiss';
+import { Popover } from './Popover';
 
 type Props = {
   value: string | null; // 'HH:mm' 24h, or null = no reminder
@@ -15,8 +15,6 @@ type Props = {
 // swipe/snap feel here comes from CSS scroll-snap-type/scroll-snap-align (the browser
 // handles snap-to-nearest natively for trackpad scroll), with a debounced scroll
 // listener reading back the settled index. Any-minute selection (not 5-minute steps).
-// Follows DueDatePicker.tsx's popover pattern: opens upward (bottom-full) since this is
-// only ever used in a bottom edit toolbar — same clipping lesson DueDatePicker hit.
 const HOURS = Array.from({ length: 12 }, (_, i) => i + 1); // 1–12
 const MINUTES = Array.from({ length: 60 }, (_, i) => i); // 0–59, any minute
 const PERIODS = ['AM', 'PM'] as const;
@@ -190,7 +188,7 @@ function Wheel({
 
 export function ReminderTimePicker({ value, onChange }: Props) {
   const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   const init = initialIndices(value);
   const [hourIdx, setHourIdx] = useState(init.hourIdx);
@@ -210,8 +208,6 @@ export function ReminderTimePicker({ value, onChange }: Props) {
     wasOpen.current = open;
   }, [open, value]);
 
-  useDismiss(open, containerRef, () => setOpen(false));
-
   function handleConfirm() {
     const hour = HOURS[hourIdx];
     const minute = MINUTES[minuteIdx];
@@ -225,17 +221,18 @@ export function ReminderTimePicker({ value, onChange }: Props) {
   const minuteLabels = MINUTES.map((m) => String(m).padStart(2, '0'));
 
   return (
-    <div ref={containerRef}>
+    <div>
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="rounded-lg border border-line2 px-3 py-1.5 text-sm text-ink hover:bg-paper"
+        className="whitespace-nowrap rounded-lg border border-line2 px-2.5 py-1 text-xs leading-4 text-ink2 hover:bg-paper2"
       >
         {formatDisplay(value)}
       </button>
 
       {open && (
-        <div className="absolute bottom-full left-6 z-10 mb-2 w-80 rounded-2xl border border-line2 bg-paper p-5 shadow-popup">
+        <Popover anchor={buttonRef} onClose={() => setOpen(false)} className="w-80 p-5">
           <p className="mb-3 text-center text-sm text-cream">pick a time</p>
 
           <div className="mb-4 flex items-center gap-2">
@@ -265,7 +262,7 @@ export function ReminderTimePicker({ value, onChange }: Props) {
               clear
             </button>
           )}
-        </div>
+        </Popover>
       )}
     </div>
   );

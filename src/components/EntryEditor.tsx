@@ -1,27 +1,40 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { CheckIcon } from '../assets/icons';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { useDictation } from '../hooks/useDictation';
 import { shortcutLabel } from '../hooks/useShortcuts';
-import { BarButton } from './BarButton';
 import { FormatToolbar } from './FormatToolbar';
 import { NoteEditor, type NoteEditorHandle } from './NoteEditor';
 
 type Props = {
+  cardRef: RefObject<HTMLDivElement | null>;
+  bullet: ReactNode;
   text: string;
   onTextChange: (text: string) => void;
   placeholder: string;
-  initialCaret?: number;
+  /** The line the cursor starts on. At the end of the text if null. */
+  line: number | null;
   valid: boolean;
-  onSave: () => void;
-  /** Over the text, e.g. the choice of kind. */
-  top?: ReactNode;
-  /** In the bar with the save button, e.g. the folder. */
+  confirming: boolean;
+  save: () => void;
+  cancel: () => void;
+  /** More to set, e.g. the folder. */
   children?: ReactNode;
 };
 
-// The text being edited with its toolbar, for every type of entry. Only there while editing, so
-// however editing ends, dictation ends with it.
-export function EntryEditor({ text, onTextChange, placeholder, initialCaret, valid, onSave, top, children }: Props) {
+// An entry being edited, in the place of its row. Only there while editing, so however editing
+// ends, dictation ends with it.
+export function EntryEditor({
+  cardRef,
+  bullet,
+  text,
+  onTextChange,
+  placeholder,
+  line,
+  valid,
+  confirming,
+  save,
+  cancel,
+  children,
+}: Props) {
   const editorRef = useRef<NoteEditorHandle>(null);
   const dictation = useDictation({
     onTranscript: (transcript, isFinal) => editorRef.current?.updateDictation(transcript, isFinal),
@@ -45,42 +58,55 @@ export function EntryEditor({ text, onTextChange, placeholder, initialCaret, val
   }
 
   return (
-    <>
-      {top && <div className="px-6 pt-5">{top}</div>}
-      <NoteEditor
-        ref={editorRef}
-        draft={text}
-        onDraftChange={onTextChange}
-        placeholder={placeholder}
-        initialCaret={initialCaret}
-      />
-      <FormatToolbar
-        onCheckbox={() => editorRef.current?.insertCheckbox()}
-        onDotted={() => editorRef.current?.insertDotted()}
-        onNumbered={() => editorRef.current?.insertNumbered()}
-        onStrikethrough={() => editorRef.current?.wrapStrikethrough()}
-        isListening={dictation.isListening}
-        onMicToggle={handleMicToggle}
-        isMicAvailable={dictation.isAvailable}
-      />
-      {/* `relative`: the date and time pickers open over this bar. */}
-      <div className="relative flex items-center justify-between gap-3 border-t border-line px-6 py-4">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">{children}</div>
-        <BarButton
-          onClick={onSave}
-          icon={<CheckIcon size={22} />}
-          disabled={!valid}
-          label="save"
-          title={`save (${shortcutLabel('S')})`}
+    <div ref={cardRef} className="relative bg-paper/60 px-6 py-3 shadow-[inset_2px_0_0_var(--color-amber)]">
+      <div className="flex gap-3">
+        <span className="flex h-[22px] w-4 shrink-0 items-center justify-center">{bullet}</span>
+        <NoteEditor
+          ref={editorRef}
+          draft={text}
+          onDraftChange={onTextChange}
+          placeholder={placeholder}
+          initialCaret={endOfLine(text, line)}
         />
       </div>
-    </>
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 pl-7">
+        {children}
+        <FormatToolbar
+          onCheckbox={() => editorRef.current?.insertCheckbox()}
+          onDotted={() => editorRef.current?.insertDotted()}
+          onNumbered={() => editorRef.current?.insertNumbered()}
+          onStrikethrough={() => editorRef.current?.wrapStrikethrough()}
+          isListening={dictation.isListening}
+          onMicToggle={handleMicToggle}
+          isMicAvailable={dictation.isAvailable}
+        />
+        <div className="ml-auto flex items-center gap-1 text-sm">
+          <button
+            type="button"
+            onClick={cancel}
+            title="cancel (Esc)"
+            className={`rounded-lg px-2.5 py-1 hover:bg-paper2 ${confirming ? '' : 'text-ink3 hover:text-ink'}`}
+            style={confirming ? { color: '#c97060' } : undefined}
+          >
+            {confirming ? 'again to discard' : 'cancel'}
+          </button>
+          <button
+            type="button"
+            onClick={save}
+            disabled={!valid}
+            title={`save (${shortcutLabel('S')})`}
+            className="rounded-lg bg-amber px-3 py-1 text-bg hover:opacity-90 disabled:opacity-40"
+          >
+            save
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
-/** The end of a line, as the place for the cursor after a click on that line. */
-export function endOfLine(text: string, line: number | null): number | undefined {
-  if (line === null) return undefined;
+function endOfLine(text: string, line: number | null): number {
+  if (line === null) return text.length;
   return text
     .split('\n')
     .slice(0, line + 1)

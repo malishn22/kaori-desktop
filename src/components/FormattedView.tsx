@@ -1,4 +1,4 @@
-import { useMemo, type MouseEvent, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { parseNoteText, getDomain, type FormattedLine, type FormattedSegment } from 'kaori-core';
 import { CheckIcon } from '../assets/icons';
@@ -7,35 +7,19 @@ type Props = {
   text: string;
   links?: Record<string, string>;
   onCheckboxToggle?: (lineIndex: number) => void;
-  /** A click on the text, but not on a link or a checkbox, and not to select text. */
-  onEdit?: (lineIndex: number | null) => void;
 };
 
-// Ported from kaori-app's FormattedText.tsx "detail mode" (per-line row rendering,
-// interactive checkboxes) — the numberOfLines preview-mode branch isn't ported, list
-// previews stay raw text per the plan. Pixel spec (INDICATOR_SLOT=18,
-// BULLET_INDENT_STEP=20, dot sizes, etc.) matches the source exactly.
-const INDICATOR_SLOT = 18;
+// Text with its markup drawn, after kaori-app's FormattedText.tsx. Each line has `data-line`, its place
+// in the raw text, so that a click can put the cursor there.
+const INDICATOR_SLOT = 16;
 const BULLET_INDENT_STEP = 20;
 
-export function FormattedView({ text, links = {}, onCheckboxToggle, onEdit }: Props) {
+export function FormattedView({ text, links = {}, onCheckboxToggle }: Props) {
   const lines = useMemo(() => parseNoteText(text), [text]);
   let seq = 0;
 
-  function handleClick(e: MouseEvent) {
-    const target = e.target as HTMLElement;
-    if (target.closest('button') || window.getSelection()?.toString()) return;
-    const line = target.closest<HTMLElement>('[data-line]');
-    onEdit?.(line ? Number(line.dataset.line) : null);
-  }
-
   return (
-    <div
-      onClick={onEdit && handleClick}
-      className={`break-words text-[20px] leading-[28px] tracking-[0.1px] text-ink ${
-        onEdit ? 'cursor-text' : ''
-      }`}
-    >
+    <div className="break-words text-[15px] leading-[22px] text-ink">
       {lines.map((line, lineIdx) => {
         if (line.type === 'numbered') seq++;
         else seq = 0;
@@ -102,8 +86,9 @@ function LineRow({
       <div data-line={lineIdx} className="mb-0.5 flex items-start">
         <button
           type="button"
+          disabled={!onCheckboxToggle}
           onClick={() => onCheckboxToggle?.(lineIdx)}
-          className="mr-2 mt-[5px] flex shrink-0 items-center justify-center rounded-full border-[1.5px]"
+          className="mr-2 mt-[3px] flex shrink-0 items-center justify-center rounded-full border-[1.5px]"
           style={{
             width: INDICATOR_SLOT,
             height: INDICATOR_SLOT,
@@ -128,7 +113,7 @@ function LineRow({
         style={{ marginLeft: (line.level - 1) * BULLET_INDENT_STEP }}
       >
         <div
-          className="mr-2 mt-[5px] flex shrink-0 items-center justify-center"
+          className="mr-2 mt-[3px] flex shrink-0 items-center justify-center"
           style={{ width: INDICATOR_SLOT, height: INDICATOR_SLOT }}
         >
           <DotGlyph level={line.level} />
@@ -142,10 +127,10 @@ function LineRow({
     return (
       <div data-line={lineIdx} className="mb-0.5 flex items-start">
         <div
-          className="mr-2 mt-[5px] flex shrink-0 items-center justify-center"
+          className="mr-2 mt-[3px] flex shrink-0 items-center justify-center"
           style={{ width: INDICATOR_SLOT, height: INDICATOR_SLOT }}
         >
-          <span className="text-[14.4px] leading-[18px] text-ink3">{seq}.</span>
+          <span className="text-[13px] leading-[16px] text-ink3">{seq}.</span>
         </div>
         <span className="flex-1">{renderSegments(line.segments, links, false)}</span>
       </div>
@@ -153,7 +138,7 @@ function LineRow({
   }
 
   // Plain line
-  return <div data-line={lineIdx}>{renderSegments(line.segments, links, false)}</div>;
+  return <div data-line={lineIdx} className="min-h-[22px]">{renderSegments(line.segments, links, false)}</div>;
 }
 
 function DotGlyph({ level }: { level: number }) {

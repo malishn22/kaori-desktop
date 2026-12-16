@@ -12,10 +12,7 @@ type Props = {
 };
 
 // Ported from kaori-app's FormatToolbar.tsx, now including the mic button (dictation —
-// see useDictation.ts) that was originally deferred. Save lives in the bottom bar below
-// (BarButton.tsx), not here — it's a top-level action, not a text-formatting tool, so it
-// belongs with the other per-screen controls (due date, reminder, folder) rather than
-// mixed into this icon row.
+// see useDictation.ts) that was originally deferred.
 export function FormatToolbar({
   onCheckbox,
   onDotted,
@@ -26,7 +23,7 @@ export function FormatToolbar({
   isMicAvailable,
 }: Props) {
   return (
-    <div className="flex h-[46px] items-center gap-1 border-t border-line bg-bg px-2">
+    <div className="flex items-center">
       {/* Mic gets mobile's own distinct circular-border treatment, plus a divider,
           rather than sharing the square ToolbarButton style with the formatting
           buttons — it's a different kind of action (dictation toggle vs. text
@@ -38,28 +35,28 @@ export function FormatToolbar({
             aria-label={isListening ? 'stop dictation' : 'start dictation'}
             onMouseDown={(e) => e.preventDefault()}
             onClick={onMicToggle}
-            className={`flex size-9 items-center justify-center rounded-full border text-amber transition-colors ${
+            className={`flex size-7 items-center justify-center rounded-full border text-amber transition-colors ${
               isListening ? 'border-amber bg-amber/[0.13]' : 'border-line2 hover:border-amber/50'
             }`}
           >
-            <MicIcon size={18} />
+            <MicIcon size={15} />
           </button>
 
-          <div className="mx-2 h-6 w-px bg-line2" />
+          <div className="mx-2 h-5 w-px bg-line2" />
         </>
       )}
 
       <ToolbarButton onClick={onCheckbox} label="insert checkbox">
-        <CircleIcon size={22} />
+        <CircleIcon size={16} />
       </ToolbarButton>
       <ToolbarButton onClick={onDotted} label="insert bullet">
-        <DotLineIcon size={20} />
+        <DotLineIcon size={16} />
       </ToolbarButton>
       <ToolbarButton onClick={onNumbered} label="insert numbered list">
-        <NumberedListIcon size={20} />
+        <NumberedListIcon size={16} />
       </ToolbarButton>
       <ToolbarButton onClick={onStrikethrough} label="strikethrough">
-        <StrikethroughIcon size={16} />
+        <StrikethroughIcon size={14} />
       </ToolbarButton>
     </div>
   );
@@ -80,6 +77,7 @@ function ToolbarButton({
     <button
       type="button"
       aria-label={label}
+      title={label}
       // Keep focus on the textarea when a toolbar button is clicked, so its selection
       // highlight doesn't visually collapse mid-interaction.
       onMouseDown={(e) => e.preventDefault()}
@@ -87,7 +85,7 @@ function ToolbarButton({
       // Active state (currently just dictation, mid-recording) reuses the same
       // amber-tint-on-dark convention as selected states elsewhere (WeekdaySelector,
       // DueDatePicker's selected day) rather than introducing a new color.
-      className={`flex size-10 items-center justify-center rounded-lg text-amber hover:bg-paper ${
+      className={`flex size-7 items-center justify-center rounded-lg text-ink3 hover:bg-paper2 hover:text-amber ${
         active ? 'bg-amber/20' : ''
       }`}
     >

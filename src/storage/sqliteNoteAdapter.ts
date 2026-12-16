@@ -39,7 +39,7 @@ export const sqliteNoteAdapter: StorageAdapter<Note> = {
   // client-side instead of at the SQL level. Notes used to filter here too, which made
   // archived notes permanently unreachable (never entered React state at all) now that
   // there's a standalone archiveNote action and an archived-items browser that needs
-  // to show them. NoteList.tsx does the !archived filtering for the normal list view.
+  // to show them. App.tsx does the !archived filtering for the pages.
   async list() {
     const db = await getDb();
     const rows = await db.select<NoteRow[]>('SELECT * FROM notes ORDER BY created_at DESC');

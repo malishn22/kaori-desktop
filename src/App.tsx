@@ -1,52 +1,41 @@
 import { useState } from 'react';
-import type { Note, NoteKind, Task } from 'kaori-core';
+import type { Note, Task } from 'kaori-core';
 import { createConvertActions } from 'kaori-core';
+import { ArchivePage } from './components/ArchivePage';
 import { ContextMenuProvider } from './components/ContextMenu';
+import { EntriesPage } from './components/EntriesPage';
 import { FolderDropProvider } from './components/FolderDrop';
-import { FoldersSection } from './components/FoldersSection';
-import { NoteDetail } from './components/NoteDetail';
-import { NoteList } from './components/NoteList';
-import { SECTIONS, Sidebar, type Section } from './components/Sidebar';
-import { SplitView } from './components/SplitView';
+import { RoutinesPage } from './components/RoutinesPage';
+import { SelectionBar } from './components/SelectionBar';
+import { Sidebar, type Place } from './components/Sidebar';
 import { UndoBar } from './components/UndoBar';
 import type { EntryActions } from './components/entryMenus';
-import { FolderEntries } from './components/folders/FolderEntries';
-import { RoutineDetail } from './components/routines/RoutineDetail';
-import { RoutineList } from './components/routines/RoutineList';
 import { SettingsSection } from './components/settings/SettingsSection';
-import { TaskDetail } from './components/tasks/TaskDetail';
-import { TaskList } from './components/tasks/TaskList';
 import { saveOpenDraft } from './hooks/useDraft';
-import { useShortcuts } from './hooks/useShortcuts';
-import { useNotes } from './hooks/useNotes';
-import { useTasks } from './hooks/useTasks';
-import { useRoutines } from './hooks/useRoutines';
+import { EntryStateProvider, useEntryState } from './hooks/useEntryState';
 import { useFolders } from './hooks/useFolders';
-import { useSettings } from './hooks/useSettings';
+import { useNotes } from './hooks/useNotes';
 import { useProfile } from './hooks/useProfile';
 import { useReminders } from './hooks/useReminders';
+import { useRoutines } from './hooks/useRoutines';
+import { useSettings } from './hooks/useSettings';
+import { useShortcuts } from './hooks/useShortcuts';
 import { useSync } from './hooks/useSync';
+import { useTasks } from './hooks/useTasks';
 import { sqliteNoteAdapter } from './storage/sqliteNoteAdapter';
 import { sqliteTaskAdapter } from './storage/sqliteTaskAdapter';
 
 const convertActions = createConvertActions(sqliteNoteAdapter, sqliteTaskAdapter);
 
-type EntryType = 'note' | 'task' | 'routine';
-type Place = { section: Section; folderId: string | null };
-type Start = { text?: string; folder?: string | null; kind?: NoteKind };
-/** The entry next to the list. `id` is null for a new one, and `key` tells two new ones apart. */
-type Open = { type: EntryType; id: string | null; key: string; start: Start };
+type Undo = { key: number; label: string; run: () => Promise<unknown> };
+let undoKey = 0;
 
-const ENTRY_TYPE: Partial<Record<Section, EntryType>> = { notes: 'note', tasks: 'task', routines: 'routine' };
-
-let newEntries = 0;
-
-// Owns what is shown (a section or a folder, and the open entry) and all data hooks. The hooks are
-// here so that useFolders' cascades, which change notes and tasks in storage, can refresh those too.
-function App() {
-  const [place, setPlace] = useState<Place>({ section: 'notes', folderId: null });
-  const [open, setOpen] = useState<Open | null>(null);
-  const [finishedId, setFinishedId] = useState<string | null>(null);
+// Owns the page that is open and all data hooks. The hooks are here so that useFolders' cascades,
+// which change notes and tasks in storage, can refresh those too.
+function Main() {
+  const [place, setPlace] = useState<Place>({ page: 'everything' });
+  const [undo, setUndo] = useState<Undo | null>(null);
+  const { editing, selected, clear, reset } = useEntryState();
   const notesData = useNotes();
   const tasksData = useTasks();
   const routinesData = useRoutines();
@@ -83,54 +72,54 @@ function App() {
       ]),
   );
 
-  function goTo(section: Section, folderId: string | null = null) {
-    setPlace({ section, folderId });
-    setOpen(null);
+  function goTo(next: Place) {
+    reset();
+    setPlace(next);
   }
 
-  const opened = (type: EntryType, id: string): Open => ({ type, id, key: id, start: {} });
-  const show = (type: EntryType, id: string) => setOpen(opened(type, id));
-  const close = () => setOpen(null);
-  const startNew = (type: EntryType, start: Start = {}) =>
-    setOpen({ type, id: null, key: `new-${++newEntries}`, start });
+  useShortcuts({
+    'mod+1': () => goTo({ page: 'everything' }),
+    'mod+2': () => goTo({ page: 'unsorted' }),
+    'mod+3': () => goTo({ page: 'routines' }),
+  });
 
-  // A new entry is also created on leaving it, when something else may be open already.
-  const showCreated = (key: string, type: EntryType, id: string) =>
-    setOpen((now) => (now?.key === key ? opened(type, id) : now));
+  const notes = notesData.notes.filter((n) => !n.archived);
+  const tasks = tasksData.tasks.filter((t) => !t.archived && !t.done);
+  const routines = routinesData.routines.filter((r) => !r.archived);
+  const folders = foldersData.folders.filter((f) => !f.archived).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
-  const folders = foldersData.folders
-    .filter((f) => !f.archived)
-    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  // One that is gone, e.g. deleted on another device, falls back to the list of folders.
-  const folder = folders.find((f) => f.id === place.folderId) ?? null;
+  // One that is gone, e.g. deleted on another device, falls back to everything.
+  const folder = place.page === 'folder' ? (folders.find((f) => f.id === place.id) ?? null) : null;
+  const here: Place = place.page === 'folder' && !folder ? { page: 'everything' } : place;
+  const page = here.page;
 
-  function newHere(): void | false {
-    if (folder) return startNew('note', { folder: folder.id });
-    const type = ENTRY_TYPE[place.section];
-    if (!type) return false;
-    startNew(type);
-  }
+  // An entry can be in a folder that is archived, and would be on no folder's page then.
+  const folderIds = new Set(folders.map((f) => f.id));
+  const isUnsorted = (entry: Note | Task) => !entry.folder || !folderIds.has(entry.folder);
+  const isHere = (entry: Note | Task) =>
+    folder ? entry.folder === folder.id : page !== 'unsorted' || isUnsorted(entry);
+  const entries = [...notes, ...tasks];
+  const counts = {
+    everything: entries.length,
+    unsorted: entries.filter(isUnsorted).length,
+    routines: routines.length,
+    folder: Object.fromEntries(folders.map((f) => [f.id, entries.filter((e) => e.folder === f.id).length])),
+  };
 
-  // Both show the new entry before the old one leaves the list. Outside a folder's page that takes
-  // another section.
+  const offerUndo = (label: string, run: Undo['run']) => setUndo({ key: ++undoKey, label, run });
+
   async function convertNote(note: Note) {
-    if (open?.id === note.id) await saveOpenDraft();
+    if (editing?.id === note.id) await saveOpenDraft();
     const latest = (await sqliteNoteAdapter.list()).find((n) => n.id === note.id) ?? note;
-    const task = await convertActions.convertNoteToTask(latest);
-    await tasksData.refresh();
-    if (!folder) goTo('tasks');
-    show('task', task.id);
-    await notesData.refresh();
+    await convertActions.convertNoteToTask(latest);
+    await Promise.all([tasksData.refresh(), notesData.refresh()]);
   }
 
   async function convertTask(task: Task) {
-    if (open?.id === task.id) await saveOpenDraft();
+    if (editing?.id === task.id) await saveOpenDraft();
     const latest = (await sqliteTaskAdapter.list()).find((t) => t.id === task.id) ?? task;
-    const note = await convertActions.convertTaskToNote(latest);
-    await notesData.refresh();
-    if (!folder) goTo('notes');
-    show('note', note.id);
-    await tasksData.refresh();
+    await convertActions.convertTaskToNote(latest);
+    await Promise.all([notesData.refresh(), tasksData.refresh()]);
   }
 
   const actions: EntryActions = {
@@ -138,168 +127,160 @@ function App() {
     ...tasksData,
     ...routinesData,
     ...foldersData,
-    toggleTask: async (task) => {
-      await tasksData.toggleTask(task.id, task.done);
-      if (!task.done) setFinishedId(task.id);
-    },
     convertNote,
     convertTask,
+    toggleTask: async (task) => {
+      await tasksData.toggleTask(task.id, task.done);
+      offerUndo('done', () => tasksData.archiveTask(task.id, false)); // also takes "done" off
+    },
+    archiveNote: async (id) => {
+      await notesData.archiveNote(id, true);
+      offerUndo('archived', () => notesData.archiveNote(id, false));
+    },
+    archiveTask: async (id) => {
+      await tasksData.archiveTask(id, true);
+      offerUndo('archived', () => tasksData.archiveTask(id, false));
+    },
+    archiveRoutine: async (id) => {
+      await routinesData.archiveRoutine(id, true);
+      offerUndo('archived', () => routinesData.archiveRoutine(id, false));
+    },
   };
 
-  function undoFinished() {
-    if (finishedId) void tasksData.archiveTask(finishedId, false); // also takes "done" off
-    setFinishedId(null);
+  async function setArchived(id: string, archived: boolean) {
+    if (notesData.notes.some((n) => n.id === id)) await notesData.archiveNote(id, archived);
+    else if (tasksData.tasks.some((t) => t.id === id)) await tasksData.archiveTask(id, archived);
+    else if (routinesData.routines.some((r) => r.id === id)) await routinesData.archiveRoutine(id, archived);
+    else if (foldersData.folders.some((f) => f.id === id)) await foldersData.archiveFolder(id, archived);
   }
 
-  useShortcuts({
-    ...Object.fromEntries(SECTIONS.map((section, i) => [`mod+${i + 1}`, () => goTo(section)])),
-    'mod+n': newHere,
-  });
-
-  function renderList() {
-    const selectedId = open?.id ?? null;
-    if (folder) {
-      return (
-        <FolderEntries
-          key={folder.id}
-          folder={folder}
-          folders={folders}
-          notes={notesData.notes}
-          tasks={tasksData.tasks}
-          actions={actions}
-          selectedId={selectedId}
-          onSelect={show}
-          onNew={newHere}
-        />
-      );
-    }
-    const shared = { actions, selectedId, onNew: newHere };
-    if (place.section === 'notes') {
-      return <NoteList {...shared} notes={notesData.notes} folders={folders} onSelect={(id) => show('note', id)} />;
-    }
-    if (place.section === 'tasks') {
-      return <TaskList {...shared} tasks={tasksData.tasks} folders={folders} onSelect={(id) => show('task', id)} />;
-    }
-    return <RoutineList {...shared} routines={routinesData.routines} onSelect={(id) => show('routine', id)} />;
+  async function remove(id: string) {
+    if (notesData.notes.some((n) => n.id === id)) await notesData.deleteNote(id);
+    else if (tasksData.tasks.some((t) => t.id === id)) await tasksData.deleteTask(id);
+    else if (routinesData.routines.some((r) => r.id === id)) await routinesData.deleteRoutine(id);
+    else if (foldersData.folders.some((f) => f.id === id)) await foldersData.deleteFolder(id);
   }
 
-  // Null when nothing is open, or it is gone: deleted, archived or finished, here or elsewhere.
-  function renderDetail() {
-    if (!open) return null;
-    const { type, id, key, start } = open;
-    const shared = { actions, onClose: close };
+  async function move(id: string, folderId: string | null) {
+    const note = notes.find((n) => n.id === id);
+    const task = tasks.find((t) => t.id === id);
+    if (note && note.folder !== folderId) await notesData.updateNote(id, { folder: folderId });
+    if (task && task.folder !== folderId) await tasksData.updateTask(id, { folder: folderId });
+  }
 
-    if (type === 'note') {
-      const note = notesData.notes.find((n) => n.id === id && !n.archived) ?? null;
-      if (id && !note) return null;
-      return (
-        <NoteDetail
-          key={key}
-          {...shared}
-          note={note}
-          start={start}
-          folders={foldersData.folders}
-          onCreate={async (draft) => {
-            const created = await notesData.addNote(draft.text, draft.folder, draft.kind);
-            showCreated(key, 'note', created.id);
-          }}
-          onSwitchToAction={folder ? (text, folderId) => startNew('task', { text, folder: folderId }) : undefined}
-        />
-      );
-    }
+  // One after another, so that the writes don't cross.
+  async function forEach(ids: string[], change: (id: string) => Promise<unknown>) {
+    for (const id of ids) await change(id);
+  }
 
-    if (type === 'task') {
-      const task = tasksData.tasks.find((t) => t.id === id && !t.archived && !t.done) ?? null;
-      if (id && !task) return null;
-      return (
-        <TaskDetail
-          key={key}
-          {...shared}
-          task={task}
-          start={start}
-          folders={foldersData.folders}
-          onCreate={async (draft) => {
-            const created = await tasksData.addTask(draft.title, draft.dueDate, draft.folder, draft.reminderAt);
-            showCreated(key, 'task', created.id);
-          }}
-          onSwitchToNote={
-            folder ? (kind, text, folderId) => startNew('note', { kind, text, folder: folderId }) : undefined
-          }
-        />
-      );
-    }
+  async function onSelected(change: (id: string) => Promise<unknown>) {
+    const ids = [...selected];
+    clear();
+    await forEach(ids, change);
+    return ids;
+  }
 
-    const routine = routinesData.routines.find((r) => r.id === id && !r.archived) ?? null;
-    if (id && !routine) return null;
-    return (
-      <RoutineDetail
-        key={key}
-        {...shared}
-        routine={routine}
-        onCreate={async (draft) => {
-          const created = await routinesData.addRoutine(draft.title, draft.daysOfWeek, draft.reminderTime);
-          showCreated(key, 'routine', created.id);
-        }}
-      />
-    );
+  async function archiveSelected() {
+    const ids = await onSelected((id) => setArchived(id, true));
+    offerUndo(`${ids.length} archived`, () => forEach(ids, (id) => setArchived(id, false)));
   }
 
   if (!allLoaded) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-bg text-sm text-ink3">
-        loading…
-      </div>
-    );
+    return <div className="flex h-screen items-center justify-center bg-bg text-sm text-ink3">loading…</div>;
   }
 
+  const onMove = (ids: string[], folderId: string | null) => void forEach(ids, (id) => move(id, folderId));
+  const inArchive = page === 'archive';
+
   return (
-    <ContextMenuProvider>
-      <FolderDropProvider>
-        <div className="flex h-screen">
-          <Sidebar
-            current={place.section}
-            folderId={folder?.id ?? null}
-            folders={folders}
-            actions={actions}
-            onSelect={goTo}
+    <FolderDropProvider>
+      <div className="flex h-screen">
+        <Sidebar
+          place={here}
+          onGo={goTo}
+          folders={folders}
+          counts={counts}
+          actions={actions}
+          onAddFolder={async (name, color) => {
+            const created = await foldersData.addFolder(name, color, '');
+            goTo({ page: 'folder', id: created.id });
+          }}
+          onReorder={foldersData.reorderFolders}
+        />
+        <main className="min-w-0 flex-1 overflow-hidden">
+          {page === 'settings' && (
+            <SettingsSection
+              {...settingsData}
+              {...profileData}
+              sync={sync}
+              tasks={tasksData.tasks}
+              routines={routinesData.routines}
+              notes={notesData.notes}
+              folders={foldersData.folders}
+            />
+          )}
+          {page === 'routines' && <RoutinesPage routines={routines} actions={actions} />}
+          {inArchive && (
+            <ArchivePage
+              notes={notesData.notes}
+              tasks={tasksData.tasks}
+              routines={routinesData.routines}
+              folders={foldersData.folders}
+              onRestore={(id) => void setArchived(id, false)}
+              onDelete={(id) => void remove(id)}
+            />
+          )}
+          {(page === 'everything' || page === 'unsorted' || page === 'folder') && (
+            <EntriesPage
+              key={folder?.id ?? page}
+              title={folder?.name ?? page}
+              folder={folder}
+              folders={foldersData.folders}
+              notes={notes.filter(isHere)}
+              tasks={tasks.filter(isHere)}
+              actions={actions}
+              onMove={onMove}
+            />
+          )}
+        </main>
+      </div>
+      {selected.size > 0 ? (
+        <SelectionBar
+          count={selected.size}
+          folders={folders}
+          onMove={
+            inArchive || page === 'routines'
+              ? undefined
+              : (folderId) => void onSelected((id) => move(id, folderId))
+          }
+          onArchive={inArchive ? undefined : () => void archiveSelected()}
+          onRestore={inArchive ? () => void onSelected((id) => setArchived(id, false)) : undefined}
+          onDelete={() => void onSelected(remove)}
+          onClear={clear}
+        />
+      ) : (
+        undo && (
+          <UndoBar
+            key={undo.key}
+            label={undo.label}
+            onUndo={() => {
+              setUndo(null);
+              void undo.run();
+            }}
+            onGone={() => setUndo(null)}
           />
-          <main className="min-w-0 flex-1 overflow-hidden">
-            {place.section === 'settings' ? (
-              <SettingsSection
-                {...settingsData}
-                {...profileData}
-                sync={sync}
-                tasks={tasksData.tasks}
-                routines={routinesData.routines}
-                notes={notesData.notes}
-                folders={foldersData.folders}
-                archiveNote={notesData.archiveNote}
-                archiveTask={tasksData.archiveTask}
-                archiveRoutine={routinesData.archiveRoutine}
-                archiveFolder={foldersData.archiveFolder}
-              />
-            ) : place.section === 'folders' && !folder ? (
-              <FoldersSection
-                folders={folders}
-                notes={notesData.notes}
-                tasks={tasksData.tasks}
-                actions={actions}
-                onOpen={(id) => goTo('folders', id)}
-                onCreate={async (name, color) => {
-                  const created = await foldersData.addFolder(name, color, '');
-                  goTo('folders', created.id);
-                }}
-                onReorder={foldersData.reorderFolders}
-              />
-            ) : (
-              <SplitView list={renderList()} detail={renderDetail()} />
-            )}
-          </main>
-        </div>
-      </FolderDropProvider>
-      {finishedId && <UndoBar key={finishedId} onUndo={undoFinished} onGone={() => setFinishedId(null)} />}
-    </ContextMenuProvider>
+        )
+      )}
+    </FolderDropProvider>
   );
 }
 
-export default App;
+export default function App() {
+  return (
+    <EntryStateProvider>
+      <ContextMenuProvider>
+        <Main />
+      </ContextMenuProvider>
+    </EntryStateProvider>
+  );
+}

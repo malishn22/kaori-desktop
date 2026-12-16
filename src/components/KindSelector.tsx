@@ -1,18 +1,15 @@
-import { KIND_COLORS, NOTE_KINDS, type EntryKind } from 'kaori-core';
+import { KIND_COLORS, NOTE_KINDS, type NoteKind } from 'kaori-core';
 import { KindSymbol } from './KindSymbol';
 
 type Props = {
-  selected: EntryKind;
-  onSelect: (kind: EntryKind) => void;
-  /** Offer "action" too. It is a Task, so choosing it takes more than storing a kind. */
-  withAction?: boolean;
+  selected: NoteKind;
+  onSelect: (kind: NoteKind) => void;
 };
 
-export function KindSelector({ selected, onSelect, withAction = false }: Props) {
-  const kinds: EntryKind[] = withAction ? ['action', ...NOTE_KINDS] : NOTE_KINDS;
+export function KindSelector({ selected, onSelect }: Props) {
   return (
     <div className="flex flex-wrap gap-1.5">
-      {kinds.map((kind) => {
+      {NOTE_KINDS.map((kind) => {
         const active = kind === selected;
         const color = KIND_COLORS[kind];
         return (

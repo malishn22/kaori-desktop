@@ -9,7 +9,6 @@ import { OptionPicker } from './OptionPicker';
 import { ToggleSwitch } from './ToggleSwitch';
 import { ProfileCard } from './ProfileCard';
 import { SyncSettings, type SyncProps } from './SyncSettings';
-import { ArchivedView } from './ArchivedView';
 import { Underline } from '../Underline';
 
 // Picks just the fields each hook contributes rather than intersecting their full
@@ -22,10 +21,6 @@ type Props = Pick<ReturnType<typeof useSettings>, 'settings' | 'updateSettings'>
     routines: Routine[];
     notes: Note[];
     folders: Folder[];
-    archiveNote: (id: string, archived: boolean) => void | Promise<void>;
-    archiveTask: (id: string, archived: boolean) => void | Promise<void>;
-    archiveRoutine: (id: string, archived: boolean) => void | Promise<void>;
-    archiveFolder: (id: string, archived: boolean) => void | Promise<void>;
   };
 
 function accentDot(accent: (typeof ACCENT_OPTIONS)[number]['value']): string {
@@ -42,9 +37,6 @@ function daysActive(notes: Note[]): number {
   return Math.floor((Date.now() - new Date(oldest).getTime()) / 86_400_000);
 }
 
-// Flat screen (no route/sidebar-entry split — everything lives under one Settings nav
-// item), with an internal view toggle for the archived-items browser, same pattern
-// FoldersSection uses for adding a folder.
 export function SettingsSection({
   settings,
   updateSettings,
@@ -55,13 +47,8 @@ export function SettingsSection({
   routines,
   notes,
   folders,
-  archiveNote,
-  archiveTask,
-  archiveRoutine,
-  archiveFolder,
 }: Props) {
   const [version, setVersion] = useState('');
-  const [view, setView] = useState<'main' | 'archived'>('main');
 
   useEffect(() => {
     getVersion().then(setVersion);
@@ -70,28 +57,6 @@ export function SettingsSection({
   async function handleExport() {
     await exportData({ folders, notes, tasks, routines, profile });
   }
-
-  if (view === 'archived') {
-    return (
-      <ArchivedView
-        notes={notes}
-        tasks={tasks}
-        routines={routines}
-        folders={folders}
-        onRestoreNote={(id) => archiveNote(id, false)}
-        onRestoreTask={(id) => archiveTask(id, false)}
-        onRestoreRoutine={(id) => archiveRoutine(id, false)}
-        onRestoreFolder={(id) => archiveFolder(id, false)}
-        onBack={() => setView('main')}
-      />
-    );
-  }
-
-  const archivedCount =
-    notes.filter((n) => n.archived).length +
-    tasks.filter((t) => t.archived).length +
-    routines.filter((r) => r.archived).length +
-    folders.filter((f) => f.archived).length;
 
   const activeNotes = notes.filter((n) => !n.archived);
   const activeTasks = tasks.filter((t) => !t.archived);
@@ -146,22 +111,6 @@ export function SettingsSection({
           </Row>
           <Row label="remind me">
             <span className="text-sm text-ink4">set per action</span>
-          </Row>
-        </div>
-      </section>
-
-      <section className="mb-8">
-        <h2 className="text-xs uppercase tracking-wide text-ink4">archive</h2>
-        <Underline width={28} className="mb-3 mt-1 text-amber" />
-        <div className="rounded-2xl border border-line">
-          <Row label={`${archivedCount} archived item${archivedCount === 1 ? '' : 's'}`}>
-            <button
-              type="button"
-              onClick={() => setView('archived')}
-              className="text-sm text-ink3 hover:text-ink"
-            >
-              view
-            </button>
           </Row>
         </div>
       </section>

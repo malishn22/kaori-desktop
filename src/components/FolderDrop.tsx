@@ -10,15 +10,16 @@ const SCROLL_SPEED = 6; // px per frame
 export type DraggedEntry = {
   kind: EntryKind;
   text: string;
-  folder: string | null;
-  onDrop: (folderId: string) => void;
+  /** How many entries are dragged, this one included. */
+  count: number;
+  onDrop: (folder: string | null) => void;
 };
 
 type Drag = { entry: DraggedEntry; x: number; y: number; overId: string | null };
 type Value = {
   start: (e: PointerEvent, entry: DraggedEntry) => void;
   dragging: boolean;
-  /** The folder the entry would go to if it were let go now. */
+  /** The folder the entry would go to if it were let go now; '' takes it out of its folder. */
   overId: string | null;
 };
 
@@ -35,9 +36,9 @@ export function FolderDropProvider({ children }: { children: ReactNode }) {
   useEffect(() => () => stopRef.current?.(), []);
 
   function start(e: PointerEvent, entry: DraggedEntry) {
-    // Touch scrolls the list. The buttons at the end of a row are only buttons.
+    // Touch scrolls the list. The buttons in a row are only buttons.
     if (e.button !== 0 || e.pointerType === 'touch' || stopRef.current) return;
-    if (!(e.target as HTMLElement).closest('[data-entry]')) return;
+    if ((e.target as HTMLElement).closest('button')) return;
 
     const { pointerId, clientX: startX, clientY: startY } = e;
     let x = startX;
@@ -88,7 +89,7 @@ export function FolderDropProvider({ children }: { children: ReactNode }) {
       const folderId = frame ? folderHere() : null;
       if (frame) ignoreNextClick();
       stop();
-      if (folderId && folderId !== entry.folder) entry.onDrop(folderId);
+      if (folderId !== null) entry.onDrop(folderId || null);
     };
 
     const onKey = (event: globalThis.KeyboardEvent) => {
@@ -121,6 +122,7 @@ export function FolderDropProvider({ children }: { children: ReactNode }) {
           >
             <KindSymbol kind={drag.entry.kind} />
             <span className="truncate">{drag.entry.text.trim().split('\n')[0] || 'empty'}</span>
+            {drag.entry.count > 1 && <span className="shrink-0 text-amber">+{drag.entry.count - 1}</span>}
           </div>
         </>
       )}

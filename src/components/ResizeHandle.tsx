@@ -9,7 +9,7 @@ export function ResizeHandle({ pane, label, className = '' }: { pane: PaneWidth;
   const start = useRef<{ x: number; width: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   // What is on screen: a small window can show the pane narrower than its stored width.
-  const shown = (handle: HTMLElement) => handle.parentElement?.getBoundingClientRect().width ?? pane.width;
+  const shown = (handle: HTMLElement) => handle.parentElement?.getBoundingClientRect().width ?? pane.min;
 
   function stop() {
     start.current = null;
@@ -21,7 +21,7 @@ export function ResizeHandle({ pane, label, className = '' }: { pane: PaneWidth;
       role="separator"
       aria-orientation="vertical"
       aria-label={label}
-      aria-valuenow={pane.width}
+      aria-valuenow={pane.width ?? undefined}
       aria-valuemin={pane.min}
       aria-valuemax={pane.max}
       tabIndex={0}
@@ -43,10 +43,10 @@ export function ResizeHandle({ pane, label, className = '' }: { pane: PaneWidth;
         e.preventDefault();
         pane.resize(shown(e.currentTarget) + (e.key === 'ArrowRight' ? KEY_STEP : -KEY_STEP));
       }}
-      className={`group absolute inset-y-0 -right-1 z-10 w-2 cursor-col-resize touch-none select-none outline-none ${className}`}
+      className={`group/handle absolute inset-y-0 -right-1 z-10 w-2 cursor-col-resize touch-none select-none outline-none ${className}`}
     >
       <div
-        className={`mx-auto h-full w-0.5 transition-colors group-hover:bg-amber/50 group-focus-visible:bg-amber/50 ${
+        className={`mx-auto h-full w-0.5 transition-colors group-hover/handle:bg-amber/50 group-focus-visible/handle:bg-amber/50 ${
           dragging ? 'bg-amber/50' : ''
         }`}
       />
