@@ -1,8 +1,0 @@
-# Android 15+ devices may use 16 KB memory pages and refuse to load a native library whose
-# segments are aligned to 4 KB, which NDK r27 still produces by default. Align the 64-bit
-# Android builds (the only ABIs those devices run) to 16 KB; it costs nothing on 4 KB phones.
-[target.aarch64-linux-android]
-rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]
-
-[target.x86_64-linux-android]
-rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]
